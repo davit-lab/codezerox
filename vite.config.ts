@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => ({
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/cnkhdwcqfxkdmluvikzv\.supabase\.co\/rest\/v1\/.*/i,
+            urlPattern: /^https:\/\/rcralnajyjodfdbnuvdq\.supabase\.co\/rest\/v1\/.*/i,
             handler: "NetworkFirst",
             options: {
               cacheName: "supabase-api-cache",
@@ -43,7 +43,7 @@ export default defineConfig(({ mode }) => ({
             },
           },
           {
-            urlPattern: /^https:\/\/cnkhdwcqfxkdmluvikzv\.supabase\.co\/storage\/v1\/object\/public\/.*/i,
+            urlPattern: /^https:\/\/rcralnajyjodfdbnuvdq\.supabase\.co\/storage\/v1\/object\/public\/.*/i,
             handler: "CacheFirst",
             options: {
               cacheName: "supabase-storage-cache",

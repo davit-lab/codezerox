@@ -61,7 +61,11 @@ import AdminCodelingo from "./pages/AdminCodelingo";
 import AdminCredits from "./pages/AdminCredits";
 import PaymentStatus from "./pages/PaymentStatus";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 5 * 60 * 1000, gcTime: 30 * 60 * 1000, refetchOnWindowFocus: false, retry: 2 },
+  },
+});
 
 
 const App = () => {
