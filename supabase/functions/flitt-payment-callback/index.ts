@@ -37,7 +37,6 @@ serve(async (req) => {
       try { payload = JSON.parse(text); }
       catch { new URLSearchParams(text).forEach((v, k) => { payload[k] = v; }); }
     }
-    console.log("Flitt callback received:", JSON.stringify(payload));
 
     const { data: settings } = await admin
       .from("payment_settings")
@@ -46,7 +45,10 @@ serve(async (req) => {
     const conf: Record<string, string> = {};
     (settings || []).forEach((s: any) => { conf[s.setting_key] = s.setting_value; });
 
-    if (payload.signature) {
+    if (!payload.signature) {
+      return new Response("missing signature", { status: 400, headers: corsHeaders });
+    }
+    {
       const keysToTry = [conf.credit_secret_key, conf.secret_key].filter(Boolean);
       let valid = false;
       for (const key of keysToTry) {
@@ -54,7 +56,7 @@ serve(async (req) => {
         if (expected === payload.signature) { valid = true; break; }
       }
       if (!valid) {
-        console.error("Bad signature", { received: payload.signature });
+        console.error("Bad signature");
         return new Response("bad signature", { status: 400, headers: corsHeaders });
       }
     }
@@ -121,7 +123,14 @@ serve(async (req) => {
           });
         } else 
         if (t === "book" && item.book_id) {
-          await admin.from("purchases").insert({ user_id: txn.user_id, book_id: item.book_id });
+          const owner = item.recipient_id || txn.user_id;
+          await admin.from("purchases").insert({ user_id: owner, book_id: item.book_id });
+          if (item.recipient_id) {
+            await admin.from("gifts").insert({
+              sender_id: txn.user_id, recipient_id: item.recipient_id, gift_type: "book", book_id: item.book_id,
+              is_anonymous: !!item.is_anonymous, message: item.message || null,
+            });
+          }
         } else if (t === "credit_package" && item.package_id) {
           await admin.from("credit_purchases").insert({
             user_id: txn.user_id, package_id: item.package_id,

@@ -29,6 +29,20 @@
       "when": 1795511593460,
       "tag": "0003_admin_power_and_promo_redemptions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796335413372,
+      "tag": "0004_security_hardening_payments_rpcs",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796335679622,
+      "tag": "0005_restrict_xp_stats_community_reads",
+      "breakpoints": true
     }
   ]
 }

@@ -74,14 +74,14 @@ serve(async (req) => {
 
     if (!dbError && dbMessages && dbMessages.length > 0) {
       contextMessages = dbMessages.reverse().map(m => ({
-        role: m.role,
+        role: m.role === "assistant" ? "assistant" : "user",
         content: m.content,
       }));
     }
 
     // Add current message
     if (messages && messages.length > 0) {
-      contextMessages.push(messages[messages.length - 1]);
+      { const last = messages[messages.length - 1]; contextMessages.push({ role: "user", content: String(last?.content ?? "").slice(0, 8000) }); }
     }
 
     // Detect question index

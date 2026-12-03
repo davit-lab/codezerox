@@ -77,12 +77,12 @@ serve(async (req) => {
         .limit(MAX_CONTEXT_MESSAGES);
 
       if (dbMessages && dbMessages.length > 0) {
-        contextMessages = dbMessages.map(m => ({ role: m.role, content: m.content }));
+        contextMessages = dbMessages.map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }));
       }
     }
 
     if (messages && messages.length > 0) {
-      contextMessages.push(messages[messages.length - 1]);
+      { const last = messages[messages.length - 1]; contextMessages.push({ role: "user", content: String(last?.content ?? "").slice(0, 8000) }); }
     }
 
     // Keep only last 10 messages for speed

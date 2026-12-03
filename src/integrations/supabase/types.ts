@@ -5095,6 +5095,10 @@ export type Database = {
         }
         Returns: number
       }
+      purchase_cyber_challenge_with_credits: {
+        Args: { _challenge_id: string }
+        Returns: boolean
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {

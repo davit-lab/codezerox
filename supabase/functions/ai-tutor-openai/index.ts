@@ -76,7 +76,7 @@ serve(async (req) => {
         model: "gpt-3.5-turbo",
         messages: [
           { role: "system", content: "You are a helpful programming tutor for CodeZero Academy. Respond in Georgian." },
-          ...messages,
+          ...(Array.isArray(messages) ? messages : []).slice(-20).map((m: any) => ({ role: m?.role === "assistant" ? "assistant" : "user", content: String(m?.content ?? "").slice(0, 8000) })),
         ],
         stream: true,
         temperature: 0.7,

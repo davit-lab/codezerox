@@ -147,6 +147,7 @@ const Checkout = () => {
           price: i.book.price,
           type: "book" as const,
           book_id: i.book.id,
+          ...(i.giftInfo ? { recipient_id: i.giftInfo.recipientId, is_anonymous: i.giftInfo.isAnonymous, message: i.giftInfo.message || null } : {}),
         })),
         ...creditItems.map(i => ({
           name: i.package.name,
@@ -176,38 +177,31 @@ const Checkout = () => {
     }
   };
 
-  const handleFreeCheckout = async (skipCreditItems = false) => {
+  const handleFreeCheckout = async (_skipCreditItems = false) => {
     setProcessing(true);
     try {
-      for (const item of items) {
-        if (item.giftInfo) {
-          const { error: purchaseError } = await supabase.from('purchases').insert({ user_id: item.giftInfo.recipientId, book_id: item.book.id });
-          if (purchaseError && !purchaseError.message?.includes("duplicate")) throw purchaseError;
-          await supabase.from('gifts').insert({
-            sender_id: user!.id,
-            recipient_id: item.giftInfo.recipientId,
-            gift_type: 'book',
-            book_id: item.book.id,
-            is_anonymous: item.giftInfo.isAnonymous,
-            message: item.giftInfo.message || null,
-          });
-        } else {
-          await createPurchase.mutateAsync(item.book.id);
-        }
+      // Free-of-charge books can be claimed directly
+      for (const item of items.filter(i => i.book.is_free && !i.giftInfo)) {
+        try { await createPurchase.mutateAsync(item.book.id); } catch (e: any) { if (!e.message?.includes("duplicate")) throw e; }
       }
-      // Skip credit items if they were already covered by site credits
-      if (!skipCreditItems) {
-        for (const item of creditItems) { await purchaseCredits.mutateAsync(item.package.id); }
-      }
-      for (const item of courseItems) { try { await createSubscription.mutateAsync({ courseId: item.course.id, months: 1 }); } catch (e: any) { if (!e.message?.includes("duplicate")) throw e; } }
-      if (promoDiscount) {
-        await (supabase as any).rpc('redeem_promo_code', { _code: promoDiscount.code, _user_id: user!.id, _discount: promoDiscountAmount, _total: total - bundleDiscount, _ref: `free_${user!.id}_${Date.now()}` });
+      // Everything else is priced and granted by the server (covered by promo code / site credits)
+      const paidItems = [
+        ...items.filter(i => !i.book.is_free || i.giftInfo).map(i => ({
+          name: i.book.title, price: i.book.price, type: "book" as const, book_id: i.book.id,
+          ...(i.giftInfo ? { recipient_id: i.giftInfo.recipientId, is_anonymous: i.giftInfo.isAnonymous, message: i.giftInfo.message || null } : {}),
+        })),
+        ...creditItems.map(i => ({ name: i.package.name, price: i.package.price_gel, type: "credit_package" as const, package_id: i.package.id, credits: i.package.credits })),
+        ...courseItems.map(i => ({ name: i.course.title, price: i.course.monthly_price, type: "course" as const, course_id: i.course.id })),
+      ];
+      if (paidItems.length > 0) {
+        const res = await initiatePayment("flitt", paidItems as any, undefined, useSiteCredits && siteCreditsAmount > 0 ? siteCreditsAmount : undefined, undefined, promoDiscount?.code);
+        if (!res?.free) return; // redirected to card payment
       }
       clearCart();
       toast.success("შეძენა წარმატებით დასრულდა!");
       navigate("/my-books");
     } catch (error: any) {
-      toast.error(error.message?.includes("duplicate") ? "უკვე შეძენილია" : "შეძენა ვერ მოხერხდა");
+      toast.error(error.message?.includes("duplicate") ? "უკვე შეძენილია" : (error.message || "შეძენა ვერ მოხერხდა"));
     } finally { setProcessing(false); }
   };
 

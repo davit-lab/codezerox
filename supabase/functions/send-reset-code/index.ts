@@ -39,8 +39,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    // Generate 4-digit code
-    const code = Math.floor(1000 + Math.random() * 9000).toString();
+    // Generate 6-digit code with a cryptographically secure RNG
+    const code = (100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)).toString();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
     // Store code
@@ -87,7 +87,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         <h2 style="color: #5F13CA; font-size: 22px; margin-bottom: 16px; text-align: center;">პაროლის აღდგენა</h2>
         <p style="color: #55575d; font-size: 14px; text-align: center; margin-bottom: 24px;">შეიყვანეთ ქვემოთ მოცემული კოდი პაროლის აღსადგენად:</p>
         <div style="background: #f8f5ff; border: 1px solid rgba(95,19,202,0.2); border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 24px;">
-          <div style="font-size: 36px; font-weight: 800; letter-spacing: 12px; color: #5F13CA; font-family: monospace;">${code}</div>
+          <div style="font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #5F13CA; font-family: monospace;">${code}</div>
         </div>
         <p style="color: #999999; font-size: 12px; text-align: center;">კოდი მოქმედებს 15 წუთის განმავლობაში.</p>
         <p style="color: #999999; font-size: 12px; text-align: center; margin-top: 8px;">თუ თქვენ არ მოითხოვეთ პაროლის აღდგენა, უგულებელყოფეთ ეს შეტყობინება.</p>

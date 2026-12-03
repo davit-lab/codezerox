@@ -496,7 +496,7 @@ export const uploadVideoFile = async (
   return { path };
 };
 
-// Generate a short-lived signed URL for video playback (2 hours)
+// Generate a short-lived signed URL for video playback (30 minutes)
 export const useVideoSignedUrl = (storagePath: string | null | undefined) => {
   return useQuery({
     queryKey: ['video-signed-url', storagePath],
@@ -504,12 +504,12 @@ export const useVideoSignedUrl = (storagePath: string | null | undefined) => {
       if (!storagePath) return null;
       const { data, error } = await supabase.storage
         .from('videos')
-        .createSignedUrl(storagePath, 7200); // 2 hours
+        .createSignedUrl(storagePath, 1800); // 30 minutes
       if (error) throw error;
       return data.signedUrl;
     },
     enabled: !!storagePath,
-    staleTime: 60 * 60 * 1000, // re-fetch after 1 hour
+    staleTime: 25 * 60 * 1000, // re-fetch before the 30-minute link expires
     gcTime: 2 * 60 * 60 * 1000,
   });
 };

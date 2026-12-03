@@ -1,5 +1,6 @@
 import { useEffect, useRef, memo } from 'react';
 import Prism from 'prismjs';
+import DOMPurify from 'dompurify';
 // Only import commonly used languages that don't have complex dependencies
 import 'prismjs/components/prism-python';
 import 'prismjs/components/prism-javascript';
@@ -42,7 +43,7 @@ const MarkdownRenderer = memo(({ content }: MarkdownRendererProps) => {
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
           .trim();
-        return `<div class="code-block"><div class="code-header"><span class="code-lang">${language}</span><button class="code-copy" onclick="navigator.clipboard.writeText(this.parentElement.nextElementSibling.textContent)"><span class="material-symbols-rounded">content_copy</span></button></div><pre class="language-${language}"><code class="language-${language}">${escapedCode}</code></pre></div>`;
+        return `<div class="code-block"><div class="code-header"><span class="code-lang">${language}</span><button class="code-copy"><span class="material-symbols-rounded">content_copy</span></button></div><pre class="language-${language}"><code class="language-${language}">${escapedCode}</code></pre></div>`;
       }
     );
 
@@ -74,7 +75,12 @@ const MarkdownRenderer = memo(({ content }: MarkdownRendererProps) => {
     <div
       ref={containerRef}
       className="markdown-content"
-      dangerouslySetInnerHTML={{ __html: parseMarkdown(content) }}
+      onClick={(e) => {
+        const btn = (e.target as HTMLElement).closest('.code-copy');
+        const code = btn?.parentElement?.nextElementSibling?.textContent;
+        if (code) navigator.clipboard.writeText(code);
+      }}
+      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(parseMarkdown(content)) }}
     />
   );
 });

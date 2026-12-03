@@ -585,12 +585,10 @@ export const usePurchaseCyberChallenge = () => {
   return useMutation({
     mutationFn: async ({ challengeId, creditsUsed }: { challengeId: string; creditsUsed?: number }) => {
       if (!user) throw new Error('Not authenticated');
-      const { data, error } = await supabase
-        .from('cyberrange_purchases')
-        .insert({ user_id: user.id, challenge_id: challengeId, credits_used: creditsUsed || 0 })
-        .select()
-        .single();
+      void creditsUsed; // price is read on the server
+      const { data, error } = await (supabase as any).rpc('purchase_cyber_challenge_with_credits', { _challenge_id: challengeId });
       if (error) throw error;
+      if (!data) throw new Error('არასაკმარისი კრედიტი');
       return data;
     },
     onSuccess: (_data, variables) => {

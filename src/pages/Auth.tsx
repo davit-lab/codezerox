@@ -640,7 +640,7 @@ const Auth = () => {
                       required
                     />
                   </div>
-                  <p className="text-xs text-stone-500">4-ნიშნა კოდი გამოგეგზავნებათ academy@codezero.ge-დან</p>
+                  <p className="text-xs text-stone-500">6-ნიშნა კოდი გამოგეგზავნებათ academy@codezero.ge-დან</p>
                   <button type="submit" disabled={resetLoading}
                     className="submit w-full py-3.5 bg-[#5F13CA] text-white font-semibold rounded-xl transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#5F13CA]/30 active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed">
                     {resetLoading ? <span className="material-symbols-rounded animate-spin">progress_activity</span> : "კოდის გაგზავნა →"}
@@ -655,20 +655,20 @@ const Auth = () => {
               {mode === "verify-code" && (
                 <form onSubmit={(e) => {
                   e.preventDefault();
-                  if (resetCode.length !== 4) {
-                    toast.error("შეიყვანეთ 4-ნიშნა კოდი");
+                  if (resetCode.length !== 6) {
+                    toast.error("შეიყვანეთ 6-ნიშნა კოდი");
                     return;
                   }
                   setMode("new-password");
                 }} className="space-y-4">
                   <div className="f">
-                    <label className="block text-xs font-semibold text-stone-400 mb-1.5 tracking-wide">4-ნიშნა კოდი</label>
+                    <label className="block text-xs font-semibold text-stone-400 mb-1.5 tracking-wide">6-ნიშნა კოდი</label>
                     <input
                       type="text"
                       value={resetCode}
-                      onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="0000"
-                      maxLength={4}
+                      maxLength={6}
                       className="w-full px-3.5 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-stone-700 text-2xl text-center tracking-[12px] font-mono focus:border-[#5F13CA] focus:bg-[#5F13CA]/5 focus:ring-2 focus:ring-[#5F13CA]/10 outline-none transition-all"
                       required
                     />

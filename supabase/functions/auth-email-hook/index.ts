@@ -187,7 +187,7 @@ async function handleWebhook(req: Request): Promise<Response> {
     )
   }
 
-  console.log('Received auth event', { emailType, email: recipientEmail, run_id })
+  console.log('Received auth event', { emailType, run_id })
 
   const EmailTemplate = EMAIL_TEMPLATES[emailType]
   if (!EmailTemplate) {
@@ -270,7 +270,7 @@ async function handleWebhook(req: Request): Promise<Response> {
     })
   }
 
-  console.log('Auth email enqueued', { emailType, email: recipientEmail, run_id })
+  console.log('Auth email enqueued', { emailType, run_id })
 
   return new Response(
     JSON.stringify({ success: true, queued: true }),

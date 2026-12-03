@@ -67,9 +67,10 @@ serve(async (req) => {
       .from("course_chapters")
       .select("*")
       .eq("id", chapterId)
-      .single();
+      .eq("course_id", courseId)
+      .maybeSingle();
 
-    if (!chapter) {
+    if (!chapter || chapter.course_id !== courseId) {
       return new Response(JSON.stringify({ error: "თავი ვერ მოიძებნა" }), {
         status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

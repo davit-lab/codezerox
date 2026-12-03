@@ -34,6 +34,11 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    const { data: hasAccess } = await admin.rpc("cyberrange_has_access", { _user_id: user.id, _challenge_id: challengeId });
+    if (!hasAccess) {
+      return new Response(JSON.stringify({ error: "payment_required" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const { data: step } = await admin.from("cyberrange_interactive_steps")
       .select("*")
       .eq("id", stepId).maybeSingle();

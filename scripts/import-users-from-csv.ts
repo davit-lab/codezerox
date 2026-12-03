@@ -4,8 +4,9 @@
 import { createClient } from '@supabase/supabase-js';
 
 // Supabase credentials
-const supabaseUrl = 'https://cnkhdwcqfxkdmluvikzv.supabase.co';
-const supabaseServiceKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNua2hkd2NxZnhrZG1sdXZpa3p2Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NDYxNzU0OCwiZXhwIjoyMDkwMTkzNTQ4fQ.IB7XhBjJlckK0N0NF2tXeWrbqYjoyWtFk5vxiGGh-L0';
+const supabaseUrl = process.env.SUPABASE_URL ?? '';
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+if (!supabaseUrl || !supabaseServiceKey) throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
