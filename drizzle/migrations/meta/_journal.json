@@ -43,6 +43,13 @@
       "when": 1796335679622,
       "tag": "0005_restrict_xp_stats_community_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796372366729,
+      "tag": "0006_restrict_public_bucket_listing",
+      "breakpoints": true
     }
   ]
 }
