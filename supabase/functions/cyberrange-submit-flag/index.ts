@@ -56,6 +56,11 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    const { data: hasAccess } = await admin.rpc("cyberrange_has_access", { _user_id: user.id, _challenge_id: challengeId });
+    if (!hasAccess) {
+      return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const ip = req.headers.get("x-forwarded-for") ?? "";
     const ipHash = ip ? await sha256(ip) : null;
 

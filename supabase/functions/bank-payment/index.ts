@@ -267,7 +267,13 @@ serve(async (req) => {
             status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
-        validatedItems.push({ ...item, price: canonicalPrice });
+        const safe: Record<string, unknown> = { price: canonicalPrice };
+        for (const k of ["id","type","name","title","quantity","pricing_key","package_id","child_id","recipient_id","course_id","exam_id","book_id"]) {
+          const v = (item as any)[k];
+          if (typeof v === "string") safe[k] = v.slice(0, 200);
+          else if (typeof v === "number" && Number.isFinite(v)) safe[k] = v;
+        }
+        validatedItems.push(safe as any);
         totalAmount += canonicalPrice;
       }
 

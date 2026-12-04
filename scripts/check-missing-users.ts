@@ -33,7 +33,7 @@ async function checkMissingUsers() {
   // List all profiles
   console.log('\n=== All Profiles ===');
   profiles?.forEach((p, i) => {
-    console.log(`${i + 1}. ${p.full_name || 'N/A'} (${p.email}) - ID: ${p.user_id}`);
+    console.log(`${i + 1}. ${p.full_name || 'N/A'} (${p.email ? p.email.replace(/^(.).*(@.*)$/, '$1***$2') : 'N/A'}) - ID: ${p.user_id}`);
   });
   
   console.log('\n=== Missing User Detection ===');

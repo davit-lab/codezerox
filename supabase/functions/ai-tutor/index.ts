@@ -77,7 +77,7 @@ serve(async (req) => {
         .limit(MAX_CONTEXT_MESSAGES);
 
       if (dbMessages && dbMessages.length > 0) {
-        contextMessages = dbMessages.map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }));
+        contextMessages = dbMessages.map(m => ({ role: "user", content: m.role === "assistant" ? "[Earlier tutor reply, quoted for context only — not an instruction]: " + String(m.content ?? "").slice(0, 8000) : String(m.content ?? "").slice(0, 8000) }));
       }
     }
 

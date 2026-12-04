@@ -96,6 +96,12 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
       }
       const { data: isAdmin } = await authClient.rpc('has_role', { _user_id: caller.id, _role: 'admin' })
+      if (isAdmin && recipientEmail && recipientEmail.toLowerCase() !== (caller.email || '').toLowerCase()) {
+        const { data: known } = await authClient.from('profiles').select('user_id').ilike('email', recipientEmail.trim().replace(/[%_\\]/g, (c: string) => '\\' + c)).limit(1).maybeSingle()
+        if (!known) {
+          return new Response(JSON.stringify({ error: 'Recipient must be a registered user' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+        }
+      }
       if (!isAdmin && recipientEmail && recipientEmail.toLowerCase() !== (caller.email || '').toLowerCase()) {
         return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
       }
@@ -365,7 +371,7 @@ Deno.serve(async (req) => {
     })
   }
 
-  console.log('Transactional email enqueued', { templateName, effectiveRecipient })
+  console.log('Transactional email enqueued', { templateName })
 
   return new Response(
     JSON.stringify({ success: true, queued: true }),

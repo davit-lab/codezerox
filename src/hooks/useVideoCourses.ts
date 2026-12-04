@@ -504,7 +504,7 @@ export const useVideoSignedUrl = (storagePath: string | null | undefined) => {
       if (!storagePath) return null;
       const { data, error } = await supabase.storage
         .from('videos')
-        .createSignedUrl(storagePath, 1800); // 30 minutes
+        .createSignedUrl(storagePath, 300); // 5 minutes
       if (error) throw error;
       return data.signedUrl;
     },
