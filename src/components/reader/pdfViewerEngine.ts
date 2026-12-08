@@ -6,23 +6,31 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export const MIN_ZOOM = 0.5;
 export const MAX_ZOOM = 4;
+export type PdfLayoutMode = "continuous" | "single" | "double";
+export type PdfFitMode = "width" | "page" | "actual";
+export type PdfRotation = 0 | 90 | 180 | 270;
+
+export interface PdfOutlineItem {
+  title: string;
+  page: number;
+  depth: number;
+}
+
+export interface PdfSearchResult {
+  page: number;
+  snippet: string;
+}
 
 /** Widest a page is allowed to be at zoom 1 ("fit width"), in CSS px. */
-const MAX_FIT_WIDTH = 1100;
-/** Gap between pages and height of the page-number label, CSS px. */
+const MAX_FIT_WIDTH = 1600;
 const PAGE_GAP = 14;
 const LABEL_HEIGHT = 22;
-/**
- * Max device pixels for one full-page canvas. Browsers (especially iOS Safari)
- * silently fail or downscale huge canvases, which was the main cause of blurry
- * zoom. Above this limit we cap the full-page canvas and draw a sharp "detail"
- * canvas covering only the visible part of the page.
- */
-const MAX_PAGE_CANVAS_PIXELS = 8_388_608;
+/** Canvas caps keep iOS Safari stable while retaining sharp Hi-DPI output. */
+const MAX_PAGE_CANVAS_PIXELS = 12_582_912;
 const MAX_DETAIL_CANVAS_PIXELS = 12_582_912;
-/** Pages rendered beyond the visible ones, and pages kept in memory. */
 const RENDER_AHEAD = 1;
 const KEEP_AROUND = 3;
+const MAX_SEARCH_RESULTS = 200;
 
 type Focal = { x: number; y: number };
 
@@ -30,7 +38,6 @@ interface PageSlot {
   index: number;
   slot: HTMLDivElement;
   sheet: HTMLDivElement;
-  /** Unscaled page size in PDF units; null until the page is loaded. */
   size: { w: number; h: number } | null;
   proxy: PDFPageProxy | null;
   canvas: HTMLCanvasElement | null;
@@ -41,7 +48,6 @@ interface PageSlot {
   detailKey: string;
   detailTask: RenderTask | null;
   detailTaskKey: string;
-  // layout (CSS px, content coordinates)
   left: number;
   top: number;
   width: number;
@@ -50,7 +56,6 @@ interface PageSlot {
 
 export interface PdfViewerCallbacks {
   onPageChange?: (page: number, total: number) => void;
-  /** Called when the user zooms with a gesture; the host decides the final zoom. */
   onZoomRequest?: (zoom: number, focal: Focal) => void;
   onProgress?: (fraction: number) => void;
 }
@@ -60,6 +65,9 @@ const isCancel = (err: unknown) =>
   (err as { name?: string })?.name === "RenderingCancelledException";
 
 export const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+
+const rotatedSize = (size: { w: number; h: number }, rotation: number) =>
+  rotation % 180 === 0 ? size : { w: size.h, h: size.w };
 
 export class PdfViewerEngine {
   private container: HTMLDivElement;
@@ -72,15 +80,20 @@ export class PdfViewerEngine {
   private defaultSize = { w: 612, h: 792 };
   private zoom = 1;
   private fitScale = 1;
+  private fitMode: PdfFitMode = "width";
+  private layoutMode: PdfLayoutMode = "continuous";
+  private rotation: PdfRotation = 0;
+  private controlsVisible = true;
   private viewWidth = 0;
   private currentPage = 1;
   private destroyed = false;
+  private searchGeneration = 0;
+  private pageTextCache = new Map<number, string>();
 
   private rafId = 0;
   private detailTimer: ReturnType<typeof setTimeout> | null = null;
   private resizeObserver: ResizeObserver | null = null;
 
-  // gestures
   private pinch: { dist: number; focal: Focal } | null = null;
   private previewRatio = 1;
   private previewFocal: Focal | null = null;
@@ -106,7 +119,7 @@ export class PdfViewerEngine {
     this.resizeObserver = new ResizeObserver(() => {
       const w = this.container.clientWidth;
       if (!this.doc || Math.abs(w - this.viewWidth) < 1) return;
-      this.relayout({ x: this.container.clientWidth / 2, y: 0 });
+      this.relayout({ x: this.container.clientWidth / 2, y: this.container.clientHeight / 3 });
     });
     this.resizeObserver.observe(container);
   }
@@ -114,8 +127,6 @@ export class PdfViewerEngine {
   setCallbacks(callbacks: PdfViewerCallbacks) {
     this.callbacks = callbacks;
   }
-
-  // ---------------------------------------------------------------- loading
 
   async load(url: string, opts: { maxPages?: number; initialPage?: number; zoom?: number }) {
     this.zoom = clampZoom(opts.zoom ?? 1);
@@ -140,7 +151,7 @@ export class PdfViewerEngine {
     const numPages = opts.maxPages ? Math.min(doc.numPages, opts.maxPages) : doc.numPages;
     const first = await doc.getPage(1);
     if (this.destroyed) return;
-    const vp = first.getViewport({ scale: 1 });
+    const vp = first.getViewport({ scale: 1, rotation: this.rotation });
     this.defaultSize = { w: vp.width, h: vp.height };
 
     this.content.innerHTML = "";
@@ -158,11 +169,23 @@ export class PdfViewerEngine {
       slot.append(sheet, label);
       frag.appendChild(slot);
       this.pages.push({
-        index: i, slot, sheet,
-        size: null, proxy: null,
-        canvas: null, canvasScale: 0, task: null, taskScale: 0,
-        detail: null, detailKey: "", detailTask: null, detailTaskKey: "",
-        left: 0, top: 0, width: 0, height: 0,
+        index: i,
+        slot,
+        sheet,
+        size: null,
+        proxy: null,
+        canvas: null,
+        canvasScale: 0,
+        task: null,
+        taskScale: 0,
+        detail: null,
+        detailKey: "",
+        detailTask: null,
+        detailTaskKey: "",
+        left: 0,
+        top: 0,
+        width: 0,
+        height: 0,
       });
     }
     this.pages[0].proxy = first;
@@ -174,7 +197,10 @@ export class PdfViewerEngine {
 
     const start = Math.min(Math.max(1, opts.initialPage ?? 1), numPages);
     this.currentPage = start;
-    if (start > 1) this.container.scrollTop = Math.max(0, this.pages[start - 1].top - 8);
+    this.layout();
+    if (start > 1 && this.layoutMode === "continuous") {
+      this.container.scrollTop = Math.max(0, this.pages[start - 1].top - 8);
+    }
     this.callbacks.onPageChange?.(start, numPages);
     this.update();
   }
@@ -183,14 +209,13 @@ export class PdfViewerEngine {
     return this.pages.length;
   }
 
-  // ----------------------------------------------------------------- layout
-
   private get scale() {
     return this.fitScale * this.zoom;
   }
 
   private get padTop() {
-    return this.viewWidth < 768 ? 56 : 68;
+    if (!this.controlsVisible) return 18;
+    return this.viewWidth < 768 ? 108 : 116;
   }
 
   private get padX() {
@@ -199,39 +224,91 @@ export class PdfViewerEngine {
 
   private computeFit() {
     this.viewWidth = this.container.clientWidth || 800;
-    const avail = Math.max(200, Math.min(this.viewWidth - this.padX * 2, MAX_FIT_WIDTH));
-    this.fitScale = avail / this.defaultSize.w;
+    if (this.fitMode === "actual") {
+      this.fitScale = 1;
+      return;
+    }
+    const pairCount = this.layoutMode === "double" ? 2 : 1;
+    const maxWidth = pairCount === 2 ? MAX_FIT_WIDTH * 1.5 : MAX_FIT_WIDTH;
+    const avail = Math.max(200, Math.min(this.viewWidth - this.padX * 2, maxWidth));
+    const widthScale = avail / (this.defaultSize.w * pairCount + (pairCount - 1) * PAGE_GAP);
+    if (this.fitMode === "page") {
+      const availableHeight = Math.max(220, this.container.clientHeight - this.padTop - LABEL_HEIGHT - 52);
+      this.fitScale = Math.min(widthScale, availableHeight / this.defaultSize.h);
+    } else {
+      this.fitScale = widthScale;
+    }
+  }
+
+  private visibleIndexes() {
+    if (this.layoutMode === "continuous") return null;
+    if (this.layoutMode === "single") return [this.currentPage - 1];
+    const start = Math.floor((this.currentPage - 1) / 2) * 2;
+    return this.pages[start + 1] ? [start, start + 1] : [start];
   }
 
   private layout() {
+    if (!this.pages.length) return;
     const s = this.scale;
+    const visible = this.visibleIndexes();
     let maxW = 0;
     let y = this.padTop;
+
+    if (this.layoutMode === "continuous") {
+      for (const p of this.pages) {
+        const size = p.size ?? this.defaultSize;
+        p.slot.style.display = "block";
+        p.width = Math.round(size.w * s);
+        p.height = Math.round(size.h * s);
+        p.top = y;
+        y += p.height + LABEL_HEIGHT + PAGE_GAP;
+        maxW = Math.max(maxW, p.width);
+        this.dropDetail(p);
+      }
+      const contentW = Math.max(this.viewWidth, maxW + this.padX * 2);
+      this.content.style.width = `${contentW}px`;
+      this.content.style.height = `${y + 48}px`;
+      for (const p of this.pages) {
+        p.left = Math.round((contentW - p.width) / 2);
+        this.positionPage(p);
+      }
+      return;
+    }
+
     for (const p of this.pages) {
       const size = p.size ?? this.defaultSize;
       p.width = Math.round(size.w * s);
       p.height = Math.round(size.h * s);
-      p.top = y;
-      y += p.height + LABEL_HEIGHT + PAGE_GAP;
-      if (p.width > maxW) maxW = p.width;
-    }
-    const contentW = Math.max(this.viewWidth, maxW + this.padX * 2);
-    const contentH = y + 48;
-    this.content.style.width = `${contentW}px`;
-    this.content.style.height = `${contentH}px`;
-    for (const p of this.pages) {
-      p.left = Math.round((contentW - p.width) / 2);
-      const st = p.slot.style;
-      st.transform = `translate(${p.left}px, ${p.top}px)`;
-      st.width = `${p.width}px`;
-      p.sheet.style.height = `${p.height}px`;
-      // detail canvases are positioned for the old layout — drop them
+      p.top = this.padTop;
+      p.slot.style.display = visible?.includes(p.index) ? "block" : "none";
       this.dropDetail(p);
     }
+
+    const shown = (visible ?? []).map((index) => this.pages[index]).filter(Boolean);
+    const groupWidth = shown.reduce((sum, p) => sum + p.width, 0) + Math.max(0, shown.length - 1) * PAGE_GAP;
+    const groupHeight = shown.reduce((max, p) => Math.max(max, p.height), 0);
+    const contentW = Math.max(this.viewWidth, groupWidth + this.padX * 2);
+    let x = Math.round((contentW - groupWidth) / 2);
+    for (const p of this.pages) {
+      if (visible?.includes(p.index)) {
+        p.left = x;
+        x += p.width + PAGE_GAP;
+      }
+      this.positionPage(p);
+    }
+    this.content.style.width = `${contentW}px`;
+    this.content.style.height = `${this.padTop + groupHeight + LABEL_HEIGHT + 56}px`;
   }
 
-  /** Find the page index containing content-y (binary search). */
+  private positionPage(p: PageSlot) {
+    const st = p.slot.style;
+    st.transform = `translate(${p.left}px, ${p.top}px)`;
+    st.width = `${p.width}px`;
+    p.sheet.style.height = `${p.height}px`;
+  }
+
   private pageAtY(y: number) {
+    if (!this.pages.length) return 0;
     let lo = 0;
     let hi = this.pages.length - 1;
     while (lo < hi) {
@@ -242,22 +319,28 @@ export class PdfViewerEngine {
     return lo;
   }
 
-  /** Re-layout while keeping the point under `focal` (container coords) fixed. */
   private relayout(focal: Focal, apply?: () => void) {
     if (!this.pages.length) return;
     const c = this.container;
+    const page = this.currentPage;
+    const oldPage = this.pages[this.pageAtY(c.scrollTop + focal.y)] ?? this.pages[page - 1];
     const docX = c.scrollLeft + focal.x;
     const docY = c.scrollTop + focal.y;
-    const p = this.pages[this.pageAtY(docY)];
-    const fx = (docX - p.left) / p.width;
-    const fy = (docY - p.top) / p.height;
+    const fx = (docX - oldPage.left) / Math.max(1, oldPage.width);
+    const fy = (docY - oldPage.top) / Math.max(1, oldPage.height);
 
     apply?.();
     this.computeFit();
     this.layout();
 
-    c.scrollTop = p.top + fy * p.height - focal.y;
-    c.scrollLeft = p.left + fx * p.width - focal.x;
+    if (this.layoutMode === "continuous") {
+      const p = this.pages[page - 1] ?? oldPage;
+      const anchor = this.pages[oldPage.index] ?? p;
+      c.scrollTop = anchor.top + fy * anchor.height - focal.y;
+      c.scrollLeft = anchor.left + fx * anchor.width - focal.x;
+    } else {
+      c.scrollTo({ top: 0, left: 0 });
+    }
     this.update();
   }
 
@@ -274,15 +357,169 @@ export class PdfViewerEngine {
     });
   }
 
+  setFitMode(mode: PdfFitMode) {
+    if (this.fitMode === mode) return;
+    this.relayout({ x: this.container.clientWidth / 2, y: this.container.clientHeight / 3 }, () => {
+      this.fitMode = mode;
+    });
+  }
+
+  setLayoutMode(mode: PdfLayoutMode) {
+    if (this.layoutMode === mode || !this.doc) return;
+    this.layoutMode = mode;
+    this.computeFit();
+    this.layout();
+    if (mode === "continuous") {
+      this.container.scrollTop = Math.max(0, this.pages[this.currentPage - 1].top - 8);
+    } else {
+      this.container.scrollTo({ top: 0, left: 0 });
+    }
+    this.callbacks.onPageChange?.(this.currentPage, this.pages.length);
+    this.update();
+  }
+
+  setRotation(rotation: PdfRotation) {
+    if (rotation === this.rotation || !this.doc) return;
+    const delta = (rotation - this.rotation + 360) % 360;
+    this.rotation = rotation;
+    this.defaultSize = rotatedSize(this.defaultSize, delta);
+    for (const p of this.pages) {
+      if (p.size) p.size = rotatedSize(p.size, delta);
+      p.task?.cancel();
+      p.task = null;
+      if (p.canvas) {
+        p.canvas.remove();
+        freeCanvas(p.canvas);
+        p.canvas = null;
+      }
+      p.canvasScale = 0;
+      this.dropDetail(p);
+    }
+    this.computeFit();
+    this.layout();
+    if (this.layoutMode === "continuous") {
+      this.container.scrollTop = Math.max(0, this.pages[this.currentPage - 1].top - 8);
+    }
+    this.update();
+  }
+
+  setChromeVisible(visible: boolean) {
+    if (this.controlsVisible === visible) return;
+    this.controlsVisible = visible;
+    if (!this.doc) return;
+    this.computeFit();
+    this.layout();
+    if (this.layoutMode === "continuous") {
+      this.container.scrollTop = Math.max(0, this.pages[this.currentPage - 1].top - 8);
+    }
+    this.update();
+  }
+
   goToPage(page: number) {
     const p = this.pages[page - 1];
     if (!p) return;
+    this.currentPage = page;
+    if (this.layoutMode !== "continuous") {
+      this.layout();
+      this.container.scrollTo({ top: 0, left: 0 });
+      this.callbacks.onPageChange?.(page, this.pages.length);
+      this.update();
+      return;
+    }
     const target = Math.max(0, p.top - 8);
     const far = Math.abs(target - this.container.scrollTop) > this.container.clientHeight * 3;
     this.container.scrollTo({ top: target, behavior: far ? "auto" : "smooth" });
   }
 
-  // -------------------------------------------------------------- rendering
+  async getOutline(): Promise<PdfOutlineItem[]> {
+    if (!this.doc) return [];
+    const outline = await this.doc.getOutline();
+    if (!outline) return [];
+    const result: PdfOutlineItem[] = [];
+    const walk = async (items: typeof outline, depth: number) => {
+      for (const item of items) {
+        if (result.length >= 500) return;
+        let page = 1;
+        try {
+          const dest = typeof item.dest === "string" ? await this.doc!.getDestination(item.dest) : item.dest;
+          const ref = dest?.[0];
+          if (ref && typeof ref === "object") page = (await this.doc!.getPageIndex(ref)) + 1;
+          else if (typeof ref === "number") page = ref + 1;
+        } catch {
+          page = 1;
+        }
+        result.push({ title: item.title || "უსათაურო თავი", page: Math.min(page, this.pages.length), depth });
+        if (item.items?.length) await walk(item.items, depth + 1);
+      }
+    };
+    await walk(outline, 0);
+    return result;
+  }
+
+  async search(query: string): Promise<PdfSearchResult[]> {
+    const doc = this.doc;
+    const needle = query.trim().toLocaleLowerCase();
+    if (!doc || needle.length < 2) return [];
+    const generation = ++this.searchGeneration;
+    const results: PdfSearchResult[] = [];
+
+    for (let page = 1; page <= this.pages.length; page++) {
+      if (this.destroyed || generation !== this.searchGeneration || results.length >= MAX_SEARCH_RESULTS) break;
+      let text = this.pageTextCache.get(page);
+      if (text === undefined) {
+        const proxy = await doc.getPage(page);
+        const content = await proxy.getTextContent();
+        text = content.items
+          .map((item) => ("str" in item ? item.str : ""))
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim();
+        this.pageTextCache.set(page, text);
+      }
+      const lower = text.toLocaleLowerCase();
+      let from = 0;
+      while (from < lower.length && results.length < MAX_SEARCH_RESULTS) {
+        const match = lower.indexOf(needle, from);
+        if (match < 0) break;
+        const start = Math.max(0, match - 65);
+        const end = Math.min(text.length, match + needle.length + 95);
+        results.push({
+          page,
+          snippet: `${start > 0 ? "…" : ""}${text.slice(start, end).trim()}${end < text.length ? "…" : ""}`,
+        });
+        from = match + needle.length;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+    return generation === this.searchGeneration ? results : [];
+  }
+
+  renderThumbnail(pageNumber: number, canvas: HTMLCanvasElement, width = 150): () => void {
+    let cancelled = false;
+    let task: RenderTask | null = null;
+    void (async () => {
+      if (!this.doc) return;
+      const proxy = await this.doc.getPage(pageNumber);
+      if (cancelled || this.destroyed) return;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const base = proxy.getViewport({ scale: 1, rotation: this.rotation });
+      const viewport = proxy.getViewport({ scale: (width / base.width) * ratio, rotation: this.rotation });
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const ctx = canvas.getContext("2d", { alpha: false });
+      if (!ctx) return;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      task = proxy.render({ canvasContext: ctx, viewport, background: "#ffffff" });
+      await task.promise;
+    })().catch((err) => {
+      if (!isCancel(err)) console.error(`PDF thumbnail ${pageNumber} render error`, err);
+    });
+    return () => {
+      cancelled = true;
+      task?.cancel();
+    };
+  }
 
   private onScroll = () => {
     if (this.rafId) return;
@@ -295,41 +532,51 @@ export class PdfViewerEngine {
   private update() {
     if (!this.doc || !this.pages.length || this.destroyed) return;
     const c = this.container;
-    const top = c.scrollTop;
-    const bottom = top + c.clientHeight;
-    const first = this.pageAtY(top);
-    const last = this.pageAtY(bottom);
+    let first: number;
+    let last: number;
+    let best: number;
 
-    // current page = page with the most visible height
-    let best = first;
-    let bestVis = -1;
-    for (let i = first; i <= last; i++) {
-      const p = this.pages[i];
-      const vis = Math.min(bottom, p.top + p.height) - Math.max(top, p.top);
-      if (vis > bestVis + 1) {
-        bestVis = vis;
-        best = i;
+    if (this.layoutMode === "continuous") {
+      const top = c.scrollTop;
+      const bottom = top + c.clientHeight;
+      first = this.pageAtY(top);
+      last = this.pageAtY(bottom);
+      best = first;
+      let bestVis = -1;
+      for (let i = first; i <= last; i++) {
+        const p = this.pages[i];
+        const vis = Math.min(bottom, p.top + p.height) - Math.max(top, p.top);
+        if (vis > bestVis + 1) {
+          bestVis = vis;
+          best = i;
+        }
       }
-    }
-    if (best + 1 !== this.currentPage) {
-      this.currentPage = best + 1;
-      this.callbacks.onPageChange?.(this.currentPage, this.pages.length);
+      if (best + 1 !== this.currentPage) {
+        this.currentPage = best + 1;
+        this.callbacks.onPageChange?.(this.currentPage, this.pages.length);
+      }
+    } else {
+      const visible = this.visibleIndexes() ?? [this.currentPage - 1];
+      first = visible[0];
+      last = visible[visible.length - 1];
+      best = this.currentPage - 1;
     }
 
-    // render visible pages first (current one first), then neighbours
     const order = [best];
     for (let i = first; i <= last; i++) if (i !== best) order.push(i);
-    for (let d = 1; d <= RENDER_AHEAD; d++) {
-      if (first - d >= 0) order.push(first - d);
-      if (last + d < this.pages.length) order.push(last + d);
-    }
-    for (const i of order) this.renderPage(this.pages[i]);
-
-    // free memory of far pages
-    for (const p of this.pages) {
-      if ((p.canvas || p.task || p.proxy) && (p.index < first - KEEP_AROUND || p.index > last + KEEP_AROUND)) {
-        this.releasePage(p);
+    if (this.layoutMode === "continuous") {
+      for (let d = 1; d <= RENDER_AHEAD; d++) {
+        if (first - d >= 0) order.push(first - d);
+        if (last + d < this.pages.length) order.push(last + d);
       }
+    }
+    for (const i of order) if (this.pages[i]) this.renderPage(this.pages[i]);
+
+    for (const p of this.pages) {
+      const outside = this.layoutMode === "continuous"
+        ? p.index < first - KEEP_AROUND || p.index > last + KEEP_AROUND
+        : p.index < first - 1 || p.index > last + 1;
+      if ((p.canvas || p.task || p.proxy) && outside) this.releasePage(p);
     }
 
     if (this.detailTimer) clearTimeout(this.detailTimer);
@@ -340,13 +587,14 @@ export class PdfViewerEngine {
   }
 
   private get dpr() {
-    return Math.min(window.devicePixelRatio || 1, 3);
+    return Math.min(window.devicePixelRatio || 1, 2.5);
   }
 
-  /** Device-pixel scale used for a full-page canvas (capped by MAX_PAGE_CANVAS_PIXELS). */
   private pageCanvasScale(p: PageSlot) {
     const size = p.size ?? this.defaultSize;
-    const ideal = this.scale * this.dpr;
+    // Slight supersampling on 1x displays prevents thin text breaking up at zoom-out.
+    const qualityRatio = this.dpr < 1.5 ? (this.zoom <= 1 ? 1.5 : 1.25) : this.dpr;
+    const ideal = this.scale * qualityRatio;
     const cap = Math.sqrt(MAX_PAGE_CANVAS_PIXELS / (size.w * size.h));
     return Math.min(ideal, cap);
   }
@@ -356,11 +604,11 @@ export class PdfViewerEngine {
     const proxy = await this.doc!.getPage(p.index + 1);
     p.proxy = proxy;
     if (!p.size) {
-      const vp = proxy.getViewport({ scale: 1 });
+      const vp = proxy.getViewport({ scale: 1, rotation: this.rotation });
       p.size = { w: vp.width, h: vp.height };
-      // Page differs from the first page — fix layout without jumping
       if (Math.abs(vp.width - this.defaultSize.w) > 0.5 || Math.abs(vp.height - this.defaultSize.h) > 0.5) {
-        this.relayout({ x: this.container.clientWidth / 2, y: 0 });
+        this.computeFit();
+        this.layout();
       }
     }
     return proxy;
@@ -383,13 +631,15 @@ export class PdfViewerEngine {
     if (p.task && close(p.taskScale, scale)) return;
     p.task?.cancel();
 
-    const viewport = proxy.getViewport({ scale });
+    const viewport = proxy.getViewport({ scale, rotation: this.rotation });
     const canvas = document.createElement("canvas");
     canvas.className = "pdf-page-canvas";
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
 
     const task = proxy.render({ canvasContext: ctx, viewport, background: "#ffffff" });
     p.task = task;
@@ -405,8 +655,6 @@ export class PdfViewerEngine {
     }
     if (this.destroyed) return;
 
-    // Swap only when the new bitmap is ready — the old one stays visible
-    // (stretched) in the meantime, so zooming never flashes blank.
     const old = p.canvas;
     p.sheet.insertBefore(canvas, p.sheet.firstChild);
     p.canvas = canvas;
@@ -415,10 +663,11 @@ export class PdfViewerEngine {
       old.remove();
       freeCanvas(old);
     }
-    if (this.detailTimer === null) this.updateDetails(this.pageAtY(this.container.scrollTop), this.pageAtY(this.container.scrollTop + this.container.clientHeight));
+    if (this.detailTimer === null) {
+      this.updateDetails(this.pageAtY(this.container.scrollTop), this.pageAtY(this.container.scrollTop + this.container.clientHeight));
+    }
   }
 
-  /** For pages whose full canvas is capped, render the visible region at full sharpness. */
   private updateDetails(first: number, last: number) {
     const c = this.container;
     for (const p of this.pages) {
@@ -426,8 +675,9 @@ export class PdfViewerEngine {
     }
     for (let i = first; i <= last; i++) {
       const p = this.pages[i];
-      if (!p.proxy) continue;
-      const ideal = this.scale * this.dpr;
+      if (!p?.proxy) continue;
+      const qualityRatio = this.dpr < 1.5 ? (this.zoom <= 1 ? 1.5 : 1.25) : this.dpr;
+      const ideal = this.scale * qualityRatio;
       if (this.pageCanvasScale(p) >= ideal * 0.98) {
         this.dropDetail(p);
         continue;
@@ -449,12 +699,12 @@ export class PdfViewerEngine {
     const h = y1 - y0;
     let ratio = this.dpr;
     if (w * h * ratio * ratio > MAX_DETAIL_CANVAS_PIXELS) ratio = Math.sqrt(MAX_DETAIL_CANVAS_PIXELS / (w * h));
-    const key = `${this.scale.toFixed(4)}|${ratio.toFixed(3)}|${x0}|${y0}|${x1}|${y1}`;
+    const key = `${this.scale.toFixed(4)}|${this.rotation}|${ratio.toFixed(3)}|${x0}|${y0}|${x1}|${y1}`;
     if (p.detailKey === key || p.detailTaskKey === key) return;
     p.detailTask?.cancel();
 
     const proxy = p.proxy!;
-    const viewport = proxy.getViewport({ scale: this.scale * ratio });
+    const viewport = proxy.getViewport({ scale: this.scale * ratio, rotation: this.rotation });
     const canvas = document.createElement("canvas");
     canvas.className = "pdf-page-detail";
     canvas.width = Math.ceil(w * ratio);
@@ -465,6 +715,8 @@ export class PdfViewerEngine {
     canvas.style.height = `${h}px`;
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
 
     const task = proxy.render({
       canvasContext: ctx,
@@ -525,14 +777,11 @@ export class PdfViewerEngine {
     }
   }
 
-  // --------------------------------------------------------------- gestures
-
   private localPoint(clientX: number, clientY: number): Focal {
     const r = this.container.getBoundingClientRect();
     return { x: clientX - r.left, y: clientY - r.top };
   }
 
-  /** Visual-only zoom preview (CSS transform) while a gesture is in progress. */
   private preview(ratio: number, focal: Focal) {
     ratio = clampZoom(this.zoom * ratio) / this.zoom;
     this.previewRatio = ratio;
@@ -559,14 +808,13 @@ export class PdfViewerEngine {
     const zoom = Math.round(clampZoom(this.zoom * ratio) * 100) / 100;
     if (this.callbacks.onZoomRequest) this.callbacks.onZoomRequest(zoom, focal);
     else this.setZoom(zoom, focal);
-    // If the host ignores the request, don't leave the page stuck scaled
     requestAnimationFrame(() => {
       if (this.previewFocal) this.clearPreview();
     });
   }
 
   private onWheel = (e: WheelEvent) => {
-    if (!e.ctrlKey && !e.metaKey) return; // trackpad pinch / ctrl+wheel
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
     const next = this.previewRatio * Math.exp(-delta * 0.01);
@@ -615,7 +863,6 @@ export class PdfViewerEngine {
       }
       return;
     }
-    // double-tap to zoom
     if (e.touches.length === 0 && this.touchStart && !this.touchMoved && e.changedTouches.length === 1) {
       const t = e.changedTouches[0];
       const now = performance.now();
@@ -634,10 +881,9 @@ export class PdfViewerEngine {
     this.touchStart = null;
   };
 
-  // ---------------------------------------------------------------- cleanup
-
   destroy() {
     this.destroyed = true;
+    this.searchGeneration++;
     if (this.rafId) cancelAnimationFrame(this.rafId);
     if (this.detailTimer) clearTimeout(this.detailTimer);
     if (this.wheelTimer) clearTimeout(this.wheelTimer);
@@ -656,13 +902,13 @@ export class PdfViewerEngine {
       if (p.detail) freeCanvas(p.detail);
     }
     this.pages = [];
+    this.pageTextCache.clear();
     this.content.remove();
     this.loadingTask?.destroy();
     this.doc = null;
   }
 }
 
-/** Release a canvas' backing store right away (important on iOS). */
 function freeCanvas(canvas: HTMLCanvasElement) {
   canvas.width = 0;
   canvas.height = 0;

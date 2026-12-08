@@ -16,9 +16,10 @@ interface BookmarkPanelProps {
   onGoToPage: (page: number) => void;
   isOpen: boolean;
   onClose: () => void;
+  embedded?: boolean;
 }
 
-const BookmarkPanel = ({ bookId, currentPage, onGoToPage, isOpen, onClose }: BookmarkPanelProps) => {
+const BookmarkPanel = ({ bookId, currentPage, onGoToPage, isOpen, onClose, embedded = false }: BookmarkPanelProps) => {
   const { data: bookmarks = [] } = useBookmarks(bookId);
   const addBookmark = useAddBookmark();
   const updateBookmark = useUpdateBookmark();
@@ -61,13 +62,15 @@ const BookmarkPanel = ({ bookId, currentPage, onGoToPage, isOpen, onClose }: Boo
   if (!isOpen) return null;
 
   return (
-    <div className="bookmark-panel">
-      <div className="bookmark-panel-header">
-        <h3>📌 სანიშნეები</h3>
-        <button onClick={onClose} className="reader-icon-btn" aria-label="დახურვა">
-          <span className="material-symbols-rounded">close</span>
-        </button>
-      </div>
+    <div className={`bookmark-panel ${embedded ? "bookmark-panel-embedded" : ""}`}>
+      {!embedded && (
+        <div className="bookmark-panel-header">
+          <h3><span className="material-symbols-rounded">bookmark</span> სანიშნეები</h3>
+          <button onClick={onClose} className="reader-icon-btn" aria-label="დახურვა">
+            <span className="material-symbols-rounded">close</span>
+          </button>
+        </div>
+      )}
 
       {/* Add bookmark for current page */}
       {!currentPageBookmark ? (
