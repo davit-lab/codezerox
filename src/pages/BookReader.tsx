@@ -18,6 +18,7 @@ import {
 } from "@/components/reader/pdfViewerEngine";
 import ReaderSidebar, { type ReaderSidebarTab } from "@/components/reader/ReaderSidebar";
 import ReaderSearch from "@/components/reader/ReaderSearch";
+import "@/styles/book-reader.css";
 
 const PROTECTION_STYLES = `
   .reader-protected {
