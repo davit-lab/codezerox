@@ -1,5 +1,5 @@
 import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
-import { useEffect, useRef, useCallback, useState } from "react";
+import { useEffect, useRef, useCallback, useState, lazy, Suspense } from "react";
 import Atmosphere from "@/components/layout/Atmosphere";
 import { useBook } from "@/hooks/useBooks";
 import { usePurchase, useBookPdfUrl, useBookPreviewPdfUrl } from "@/hooks/usePurchases";
@@ -18,7 +18,11 @@ import {
 } from "@/components/reader/pdfViewerEngine";
 import ReaderSidebar, { type ReaderSidebarTab } from "@/components/reader/ReaderSidebar";
 import ReaderSearch from "@/components/reader/ReaderSearch";
+import { Button } from '@/components/ui/button';
+import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import { canVerifyPage, readingPercentage } from '@/lib/reader/progress';
 import "@/styles/book-reader.css";
+const ReaderCodeTester = lazy(() => import('@/components/reader/ReaderCodeTester'));
 
 const PROTECTION_STYLES = `
   .reader-protected {
@@ -78,13 +82,13 @@ const BookReader = () => {
   const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { user, isLoading: authLoading } = useAuth();
-  const { data: book, isLoading: bookLoading } = useBook(id!);
-  const { data: purchase, isLoading: purchaseLoading } = usePurchase(id!);
-  const { data: pdfUrl, isLoading: pdfLoading } = useBookPdfUrl(id!, book?.pdf_url || null, book?.is_free || false);
-  const { data: previewPdfUrl, isLoading: previewPdfLoading } = useBookPreviewPdfUrl(id!, isPreview ? (book?.preview_pdf_url || book?.pdf_url || null) : null);
-  const { data: progress } = useReadingProgress(id!);
-  const updateProgress = useUpdateReadingProgress();
-  const { data: bookmarks = [] } = useBookmarks(id!);
+  const { data: book, isLoading: bookLoading } = useBook(id ?? "");
+  const { data: purchase, isLoading: purchaseLoading } = usePurchase(id ?? "");
+  const { data: pdfUrl, isLoading: pdfLoading } = useBookPdfUrl(id ?? "", book?.pdf_url || null, book?.is_free || false);
+  const { data: previewPdfUrl, isLoading: previewPdfLoading } = useBookPreviewPdfUrl(id ?? "", isPreview ? (book?.preview_pdf_url || book?.pdf_url || null) : null);
+  const { data: progress, isLoading: progressLoading } = useReadingProgress(id ?? "");
+  const { mutate: updateProgress, isPending: savingProgress } = useUpdateReadingProgress();
+  const { data: bookmarks = [] } = useBookmarks(id ?? "");
 
   const [screenshotBlocked, setScreenshotBlocked] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -100,20 +104,69 @@ const BookReader = () => {
   const [showSearch, setShowSearch] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showCodeTester, setShowCodeTester] = useState(false);
+  const [compact, setCompact] = useState(() => window.innerWidth < 768);
+  const [mobileView, setMobileView] = useState<'book' | 'code'>('book');
+  const [saveError, setSaveError] = useState(false);
+  const currentPageRef = useRef(currentPage);
+  currentPageRef.current = currentPage;
+  const highestRead = progress?.highest_page_read ?? 0;
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)');
+    const sync = () => setCompact(media.matches);
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
 
   const currentPageHasBookmark = bookmarks.some((bookmark) => bookmark.page_number === currentPage);
 
   const saveProgress = useCallback((page: number) => {
     if (!id || !user || isPreview) return;
-    updateProgress.mutate({ bookId: id, lastPage: page });
+    updateProgress({ bookId: id, lastPage: page }, {
+      onSuccess: () => setSaveError(false), onError: () => setSaveError(true),
+    });
   }, [id, user, isPreview, updateProgress]);
 
   const handlePageChange = useCallback((page: number, total: number) => {
     setCurrentPage(page);
     setTotalPages(total);
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => saveProgress(page), 2000);
-  }, [saveProgress]);
+    if (!isPreview && !progressLoading && total > 0) saveTimeoutRef.current = setTimeout(() => saveProgress(page), 1200);
+  }, [saveProgress, isPreview, progressLoading]);
+
+  useEffect(() => {
+    if (!id || !user || isPreview || progressLoading || !totalPages || progress?.completed_at) return;
+    let activeMs = 0;
+    let previous = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const active = !document.hidden && document.hasFocus() && !(compact && showCodeTester && mobileView === 'code')
+        && !showSearch && !showSidebar && !showShortcuts
+        && !(document.activeElement instanceof HTMLTextAreaElement);
+      if (active) activeMs += Math.min(now - previous, 1000);
+      previous = now;
+      if (canVerifyPage(currentPage, highestRead, activeMs, active)) {
+        clearInterval(timer);
+        updateProgress({ bookId: id, lastPage: currentPage, verifiedPage: currentPage }, {
+          onSuccess: () => setSaveError(false), onError: () => setSaveError(true),
+        });
+      }
+    }, 500);
+    return () => clearInterval(timer);
+  }, [id, user, isPreview, progressLoading, totalPages, currentPage, highestRead, progress?.completed_at, compact, showCodeTester, mobileView, showSearch, showSidebar, showShortcuts, updateProgress]);
+
+  useEffect(() => {
+    if (!id || !user || isPreview || progressLoading) return;
+    const flush = () => {
+      if (saveTimeoutRef.current) { clearTimeout(saveTimeoutRef.current); saveTimeoutRef.current = null; }
+      if (hasRestoredProgress.current) saveProgress(currentPageRef.current);
+    };
+    const onHidden = () => { if (document.hidden) flush(); };
+    document.addEventListener('visibilitychange', onHidden);
+    window.addEventListener('pagehide', flush);
+    return () => { document.removeEventListener('visibilitychange', onHidden); window.removeEventListener('pagehide', flush); flush(); };
+  }, [id, user, isPreview, progressLoading, saveProgress]);
 
   const handleGoToPage = useCallback((page: number) => {
     const maxPages = totalPages || book?.pages || 9999;
@@ -181,7 +234,7 @@ const BookReader = () => {
   }, [isPreview, authLoading, user, navigate]);
 
   useEffect(() => {
-    if (isFullscreen && !showSidebar && !showSearch && !showShortcuts) {
+    if (isFullscreen && !showSidebar && !showSearch && !showShortcuts && !showCodeTester) {
       const resetTimer = () => {
         setShowControls(true);
         if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current);
@@ -198,11 +251,16 @@ const BookReader = () => {
     }
     setShowControls(true);
     if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current);
-  }, [isFullscreen, showSidebar, showSearch, showShortcuts]);
+  }, [isFullscreen, showSidebar, showSearch, showShortcuts, showCodeTester]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('.reader-code')) return;
+      if ((event.ctrlKey || event.metaKey) && event.key === '\\') {
+        event.preventDefault(); setShowCodeTester(value => !value); setMobileView('code'); return;
+      }
       if ((event.ctrlKey || event.metaKey) && key === "f") {
         event.preventDefault();
         setShowSearch(true);
@@ -229,7 +287,6 @@ const BookReader = () => {
         return;
       }
 
-      const target = event.target as HTMLElement | null;
       if (target?.matches("input, textarea, select, [contenteditable='true']")) return;
 
       if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
@@ -263,7 +320,7 @@ const BookReader = () => {
       }
     };
 
-    const handleContextMenu = (event: MouseEvent) => event.preventDefault();
+    const handleContextMenu = (event: MouseEvent) => { if (!(event.target as HTMLElement)?.closest('.reader-code')) event.preventDefault(); };
     const handleVisibilityChange = () => {
       if (document.hidden) {
         setScreenshotBlocked(true);
@@ -282,26 +339,19 @@ const BookReader = () => {
   }, [handlePageStep, handleZoom, toggleFullscreen]);
 
   useEffect(() => {
-    if (progress?.last_page && progress.last_page > 1 && initialPageRef.current === null) {
-      initialPageRef.current = progress.last_page;
-      setCurrentPage(progress.last_page);
-    }
-    if (progress && totalPages > 0 && !hasRestoredProgress.current) {
+    if (progressLoading || isPreview) return;
+    if (initialPageRef.current === null) initialPageRef.current = progress?.last_page ?? 1;
+    if (totalPages > 0 && !hasRestoredProgress.current) {
       hasRestoredProgress.current = true;
-      if (progress.last_page > 1) {
-        rendererRef.current?.goToPage(Math.min(progress.last_page, totalPages));
-        toast.info(`კითხვის გაგრძელება გვერდი ${progress.last_page}-დან`, { duration: 3000 });
+      const page = Math.min(progress?.last_page ?? 1, totalPages);
+      if (page > 1) {
+        rendererRef.current?.goToPage(page);
+        toast.info(`კითხვის გაგრძელება გვერდი ${page}-დან`, { duration: 3000 });
       }
     }
-  }, [progress, totalPages]);
+  }, [progressLoading, progress, totalPages, isPreview]);
 
-  useEffect(() => () => {
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-  }, []);
-
-  useEffect(() => {
-    if (id && user && pdfUrl) updateProgress.mutate({ bookId: id, lastPage: progress?.last_page ?? 1 });
-  }, [id, user, pdfUrl]);
+  useEffect(() => () => { if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current); }, []);
 
   if (bookLoading || (!isPreview && (authLoading || purchaseLoading))) {
     return (
@@ -357,7 +407,7 @@ const BookReader = () => {
     );
   }
 
-  const progressPercent = totalPages > 0 ? Math.min(Math.round((currentPage / totalPages) * 100), 100) : 0;
+  const progressPercent = readingPercentage(progress, totalPages || book.pages || 0);
 
   return (
     <div ref={readerRootRef} className={`reader-protected reader-theme-${bgTheme} ${showControls ? "reader-controls-visible" : "reader-controls-hidden"}`}>
@@ -377,6 +427,7 @@ const BookReader = () => {
           <button onClick={() => handlePageStep("next")} className="reader-icon-btn" disabled={currentPage >= (totalPages || book.pages || 9999)} aria-label="შემდეგი გვერდი"><span className="material-symbols-rounded">chevron_right</span></button>
         </div>
         <div className="reader-topbar-right">
+          <Button variant="ghost" size="icon" className={`reader-icon-btn ${showCodeTester ? 'reader-tool-active' : ''}`} title="კოდის ტესტერი (Ctrl+\\)" aria-label="კოდის ტესტერი" aria-pressed={showCodeTester} onClick={() => { setShowCodeTester(value => !value); setMobileView('code'); }}><span className="material-symbols-rounded">terminal</span></Button>
           <button onClick={() => setShowSearch(true)} className="reader-icon-btn" title="წიგნში ძებნა (Ctrl+F)" aria-label="წიგნში ძებნა"><span className="material-symbols-rounded">search</span></button>
           <button onClick={() => openSidebar("thumbnails")} className={`reader-icon-btn ${showSidebar ? "reader-tool-active" : ""}`} title="გვერდები და სარჩევი (T)" aria-label="გვერდები და სარჩევი"><span className="material-symbols-rounded">side_navigation</span></button>
           <button onClick={() => openSidebar("bookmarks")} className={`reader-icon-btn ${currentPageHasBookmark ? "reader-bookmark-active" : ""}`} title="სანიშნეები" aria-label="სანიშნეები">
@@ -412,9 +463,12 @@ const BookReader = () => {
         <button className="reader-icon-btn" onClick={() => setShowShortcuts(true)} title="ღილაკების დახმარება" aria-label="ღილაკების დახმარება"><span className="material-symbols-rounded">keyboard</span></button>
       </div>
 
-      <main className="reader-main">
+      <main className={`reader-main ${showCodeTester ? "reader-practice-open" : ""}`}>
+        {showCodeTester && compact && <div className="reader-mobile-tabs"><Button size="sm" variant={mobileView === "book" ? "default" : "ghost"} onClick={() => setMobileView("book")}>წიგნი</Button><Button size="sm" variant={mobileView === "code" ? "default" : "ghost"} onClick={() => setMobileView("code")}>კოდი</Button></div>}
+        <PanelGroup direction="horizontal" className="reader-split">
+        <Panel id="book" order={1} minSize={30} defaultSize={showCodeTester ? 60 : 100} className={showCodeTester && compact && mobileView === "code" ? "reader-mobile-hidden" : ""}>
         <div className="reader-watermark-overlay" />
-        {activePdfLoading ? (
+        {activePdfLoading || (!isPreview && progressLoading) ? (
           <div className="reader-loading-screen"><span className="material-symbols-rounded reader-loading-large pdf-loading-icon">progress_activity</span></div>
         ) : activePdfUrl ? (
           <PdfRenderer
@@ -433,8 +487,19 @@ const BookReader = () => {
         ) : (
           <div className="reader-loading-screen"><span className="material-symbols-rounded reader-loading-large">error</span><p className="reader-loading-copy">PDF ვერ ჩაიტვირთა</p></div>
         )}
+        </Panel>
+        {showCodeTester && !compact && <PanelResizeHandle className="reader-split-handle" aria-label="წიგნისა და კოდის ზომების შეცვლა"><span className="material-symbols-rounded">drag_indicator</span></PanelResizeHandle>}
+        {showCodeTester && <Panel id="code" order={2} minSize={30} defaultSize={40} className={compact && mobileView === 'book' ? 'reader-mobile-hidden' : ''}>
+          <Suspense fallback={<div className="reader-loading-screen">იტვირთება…</div>}><ReaderCodeTester bookId={id ?? ''} title={book.title} userId={user?.id ?? 'preview'} onClose={() => setShowCodeTester(false)} /></Suspense>
+        </Panel>}
+        </PanelGroup>
       </main>
 
+      {!isPreview && !progress?.completed_at && totalPages > 0 && currentPage === totalPages && <div className="reader-finish-banner"><span>დაასრულე წიგნი?</span><Button size="sm" disabled={savingProgress} onClick={() => {
+        if (!id || !window.confirm('ნამდვილად დაასრულე წიგნის კითხვა?')) return;
+        updateProgress({ bookId: id, lastPage: currentPage, complete: true }, { onSuccess: () => { setSaveError(false); toast.success('წიგნი დასრულებულად მოინიშნა'); }, onError: () => setSaveError(true) });
+      }}>დასრულებულად მონიშვნა</Button></div>}
+      {!isPreview && highestRead > 0 && currentPage > highestRead + 1 && !progress?.completed_at && <Button variant="secondary" size="sm" className="reader-return-spot" onClick={() => handleGoToPage(highestRead + 1)}><span className="material-symbols-rounded">undo</span>კითხვის გაგრძელება · {highestRead + 1}</Button>}
       <div className={`reader-bottom-bar ${showControls ? "visible" : "hidden"}`}>
         <span className="material-symbols-rounded">menu_book</span>
         <input
@@ -445,13 +510,13 @@ const BookReader = () => {
           value={Math.min(currentPage, Math.max(1, totalPages))}
           onChange={(event) => handleGoToPage(Number(event.target.value))}
           aria-label="გვერდზე სწრაფი გადასვლა"
-          style={{ "--reader-progress": `${progressPercent}%` } as React.CSSProperties}
+          style={{ "--reader-progress": `${totalPages > 0 ? currentPage / totalPages * 100 : 0}%` } as React.CSSProperties}
         />
-        <span className="reader-progress-label">{progressPercent}% · {currentPage}/{totalPages || "?"}</span>
+        <span className="reader-progress-label">{saveError ? "ვერ შეინახა · " : ""}{progressPercent}% · {currentPage}/{totalPages || "?"}</span>
       </div>
 
       <ReaderSidebar
-        bookId={id!}
+        bookId={id ?? ""}
         open={showSidebar}
         tab={sidebarTab}
         onTabChange={setSidebarTab}

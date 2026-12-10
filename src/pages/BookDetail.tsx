@@ -9,6 +9,7 @@ import { useBook } from "@/hooks/useBooks";
 import { usePurchase, useCreatePurchase } from "@/hooks/usePurchases";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
+import { readingPercentage } from '@/lib/reader/progress';
 import { useReadingProgress } from "@/hooks/useReadingProgress";
 import { useBookUpdates, useUpdatePurchases, useCreateUpdatePurchase } from "@/hooks/useBookUpdates";
 import { toast } from "sonner";
@@ -66,9 +67,7 @@ const BookDetail = () => {
     }
   };
 
-  const progressPercentage = readingProgress && book?.pages 
-    ? Math.min(Math.round((readingProgress.last_page / book.pages) * 100), 100)
-    : 0;
+  const progressPercentage = readingPercentage(readingProgress, book?.pages || 0);
 
   if (isLoading) {
     return (

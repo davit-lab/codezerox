@@ -71,6 +71,13 @@
       "when": 1796491545411,
       "tag": "0009_fix_video_preview_condition",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796883141538,
+      "tag": "0010_separate_reader_position_and_completion",
+      "breakpoints": true
     }
   ]
 }

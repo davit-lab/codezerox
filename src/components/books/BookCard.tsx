@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Book } from '@/hooks/useBooks';
+import { readingPercentage } from '@/lib/reader/progress';
 import { ReadingProgress } from '@/hooks/useReadingProgress';
 
 interface BookCardProps {
@@ -11,9 +12,7 @@ interface BookCardProps {
 const BookCard = ({ book, showOwnedBadge, readingProgress }: BookCardProps) => {
   const navigate = useNavigate();
   // Calculate progress percentage
-  const progressPercent = readingProgress && book.pages 
-    ? Math.min(Math.round((readingProgress.last_page / book.pages) * 100), 100)
-    : 0;
+  const progressPercent = readingPercentage(readingProgress, book.pages || 0);
 
   const isCompleted = progressPercent === 100;
 
@@ -150,7 +149,7 @@ const BookCard = ({ book, showOwnedBadge, readingProgress }: BookCardProps) => {
             <div className="flex items-center justify-between text-xs mb-1.5">
               <span className="text-muted-foreground">პროგრესი</span>
               <span className={`font-medium ${isCompleted ? 'text-emerald-500' : 'text-purple-600'}`}>
-                {isCompleted ? 'დასრულებული!' : `${readingProgress.last_page}/${book.pages || '?'} გვ.`}
+                {isCompleted ? 'დასრულებული!' : `${readingProgress.highest_page_read}/${book.pages || '?'} გვ.`}
               </span>
             </div>
             <div className="h-1.5 rounded-full bg-muted/50 overflow-hidden">

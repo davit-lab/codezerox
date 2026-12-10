@@ -2,3 +2,7 @@
 - Codelingo Pro access comes only from codelingo_subscriptions (written by flitt-payment-callback); price is read server-side from pricing_config key codelingo_pro.
 
 - Payments: flitt-payment prices every item from server tables (books, courses, pricing_config…) and fulfils only via signed flitt-payment-callback; clients never insert purchases/subscriptions for paid items. Why: client prices and unsigned callbacks allowed free unlocks.
+
+- Reader completion uses highest_page_read and completed_at, never last_page; preserve resume position separately because navigation is not evidence of reading.
+- Reader progress writes use the owner-scoped save_book_reading_progress RPC for atomic sequential advancement; retain existing RLS and never infer legacy completion.
+- Reader practice reuses the lazy playground editor and authenticated run-code function; web examples run in an allow-scripts-only sandbox and drafts are device-local per account and book.

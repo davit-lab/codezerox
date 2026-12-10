@@ -6,6 +6,7 @@ import ChatWidget from "@/components/chat/ChatWidget";
 import BookCard from "@/components/books/BookCard";
 import { useAuth } from "@/hooks/useAuth";
 import { usePurchases } from "@/hooks/usePurchases";
+import { readingPercentage } from '@/lib/reader/progress';
 import { useAllReadingProgress } from "@/hooks/useReadingProgress";
 
 type FilterTab = 'all' | 'reading' | 'completed' | 'new';
@@ -26,12 +27,12 @@ const MyBooks = () => {
       total++;
       const prog = progressMap.get(p.book.id);
       const pages = p.book.pages || 0;
-      const lastPage = prog?.last_page || 0;
+      const lastPage = prog?.highest_page_read || 0;
       totalPages += pages;
       readPages += Math.min(lastPage, pages);
-      const pct = pages > 0 ? Math.round((lastPage / pages) * 100) : 0;
+      const pct = readingPercentage(prog, pages);
       if (pct >= 100) completed++;
-      else if (lastPage > 1) reading++;
+      else if (prog) reading++;
       else notStarted++;
     });
     return { total, completed, reading, notStarted, totalPages, readPages };
@@ -45,8 +46,8 @@ const MyBooks = () => {
     for (const prog of sorted) {
       const purchase = purchases.find(p => p.book?.id === prog.book_id);
       if (purchase?.book) {
-        const pct = purchase.book.pages ? Math.round((prog.last_page / purchase.book.pages) * 100) : 0;
-        if (pct < 100 && prog.last_page > 1) return { book: purchase.book, progress: prog, pct };
+        const pct = readingPercentage(prog, purchase.book.pages || 0);
+        if (pct < 100) return { book: purchase.book, progress: prog, pct };
       }
     }
     return null;
@@ -58,11 +59,11 @@ const MyBooks = () => {
       if (filter === 'all') return true;
       const prog = progressMap.get(p.book.id);
       const pages = p.book.pages || 0;
-      const lastPage = prog?.last_page || 0;
-      const pct = pages > 0 ? Math.round((lastPage / pages) * 100) : 0;
+      const lastPage = prog?.highest_page_read || 0;
+      const pct = readingPercentage(prog, pages);
       if (filter === 'completed') return pct >= 100;
-      if (filter === 'reading') return lastPage > 1 && pct < 100;
-      if (filter === 'new') return lastPage <= 1;
+      if (filter === 'reading') return !!prog && pct < 100;
+      if (filter === 'new') return !prog;
       return true;
     });
   }, [purchases, filter, allProgress]);

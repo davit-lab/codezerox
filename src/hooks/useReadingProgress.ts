@@ -8,6 +8,8 @@ export interface ReadingProgress {
   book_id: string;
   scroll_position: number;
   last_page: number;
+  highest_page_read: number;
+  completed_at: string | null;
   last_read_at: string;
   created_at: string;
   updated_at: string;
@@ -41,38 +43,20 @@ export const useUpdateReadingProgress = () => {
   const { user } = useAuth();
   
   return useMutation({
-    mutationFn: async ({ 
-      bookId, 
-      scrollPosition, 
-      lastPage 
-    }: { 
-      bookId: string; 
-      scrollPosition?: number; 
-      lastPage?: number;
+    mutationFn: async ({ bookId, lastPage = 1, verifiedPage, complete = false }: {
+      bookId: string; lastPage?: number; verifiedPage?: number; complete?: boolean;
     }) => {
       if (!user) throw new Error('Not authenticated');
-      
-      const { data, error } = await supabase
-        .from('reading_progress')
-        .upsert({
-          user_id: user.id,
-          book_id: bookId,
-          scroll_position: scrollPosition ?? 0,
-          last_page: lastPage ?? 1,
-          last_read_at: new Date().toISOString(),
-        }, {
-          onConflict: 'user_id,book_id',
-        })
-        .select()
-        .single();
-      
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ 
-        queryKey: ['reading-progress', user?.id, variables.bookId] 
+      const { data, error } = await supabase.rpc('save_book_reading_progress', {
+        p_book_id: bookId, p_last_page: lastPage, p_verified_page: verifiedPage, p_complete: complete,
       });
+      if (error) throw error;
+      return data as ReadingProgress;
+    },
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData(['reading-progress', user?.id, variables.bookId], data);
+      queryClient.setQueryData<ReadingProgress[]>(['all-reading-progress', user?.id], previous =>
+        previous ? [data, ...previous.filter(item => item.book_id !== data.book_id)] : [data]);
     },
   });
 };

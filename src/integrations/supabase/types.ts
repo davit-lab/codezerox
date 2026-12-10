@@ -4012,7 +4012,9 @@ export type Database = {
       reading_progress: {
         Row: {
           book_id: string
+          completed_at: string | null
           created_at: string
+          highest_page_read: number
           id: string
           last_page: number | null
           last_read_at: string
@@ -4023,7 +4025,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           book_id: string
+          completed_at?: string | null
           created_at?: string
+          highest_page_read?: number
           id?: string
           last_page?: number | null
           last_read_at?: string
@@ -4033,7 +4037,9 @@ export type Database = {
         }
         Update: {
           book_id?: string
+          completed_at?: string | null
           created_at?: string
+          highest_page_read?: number
           id?: string
           last_page?: number | null
           last_read_at?: string
@@ -5123,6 +5129,32 @@ export type Database = {
       }
       reject_call: { Args: { _call_id: string }; Returns: boolean }
       remove_friend: { Args: { _friendship_id: string }; Returns: boolean }
+      save_book_reading_progress: {
+        Args: {
+          p_book_id: string
+          p_complete?: boolean
+          p_last_page: number
+          p_verified_page?: number
+        }
+        Returns: {
+          book_id: string
+          completed_at: string | null
+          created_at: string
+          highest_page_read: number
+          id: string
+          last_page: number | null
+          last_read_at: string
+          scroll_position: number | null
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "reading_progress"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       save_learner_state: {
         Args: { expected_revision: number; new_state: Json }
         Returns: number

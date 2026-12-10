@@ -93,6 +93,8 @@ export class PdfViewerEngine {
   private rafId = 0;
   private detailTimer: ReturnType<typeof setTimeout> | null = null;
   private resizeObserver: ResizeObserver | null = null;
+  private resizeRaf = 0;
+  private viewHeight = 0;
 
   private pinch: { dist: number; focal: Focal } | null = null;
   private previewRatio = 1;
@@ -118,8 +120,13 @@ export class PdfViewerEngine {
 
     this.resizeObserver = new ResizeObserver(() => {
       const w = this.container.clientWidth;
-      if (!this.doc || Math.abs(w - this.viewWidth) < 1) return;
-      this.relayout({ x: this.container.clientWidth / 2, y: this.container.clientHeight / 3 });
+      const h = this.container.clientHeight;
+      if (!this.doc || (Math.abs(w - this.viewWidth) < 1 && Math.abs(h - this.viewHeight) < 1)) return;
+      if (this.resizeRaf) cancelAnimationFrame(this.resizeRaf);
+      this.resizeRaf = requestAnimationFrame(() => {
+        this.resizeRaf = 0;
+        if (!this.destroyed) this.relayout({ x: this.container.clientWidth / 2, y: this.container.clientHeight / 3 });
+      });
     });
     this.resizeObserver.observe(container);
   }
@@ -224,6 +231,7 @@ export class PdfViewerEngine {
 
   private computeFit() {
     this.viewWidth = this.container.clientWidth || 800;
+    this.viewHeight = this.container.clientHeight;
     if (this.fitMode === "actual") {
       this.fitScale = 1;
       return;
@@ -888,6 +896,7 @@ export class PdfViewerEngine {
     if (this.detailTimer) clearTimeout(this.detailTimer);
     if (this.wheelTimer) clearTimeout(this.wheelTimer);
     this.resizeObserver?.disconnect();
+    if (this.resizeRaf) cancelAnimationFrame(this.resizeRaf);
     const c = this.container;
     c.removeEventListener("scroll", this.onScroll);
     c.removeEventListener("wheel", this.onWheel);

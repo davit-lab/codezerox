@@ -6,3 +6,10 @@
 - [x] დაამატე წიგნში ძებნა, სრული ეკრანი, OLED თემა და ღილაკების დახმარება
 - [x] განაახლე მობილური ინტერფეისი და ქვედა გვერდის სლაიდერი
 - [x] შეამოწმე ტესტები, ბილდი და 12-გვერდიანი PDF-ის რენდერი ბრაუზერში
+
+# Reader practice and accurate progress
+
+- [ ] Separate verified reading from the saved page and require explicit completion
+- [ ] Update library/detail/card progress consistently and preserve existing reading positions
+- [ ] Add a resizable, mobile-friendly code tester with language templates, input and output
+- [ ] Verify progress rules, signed-in persistence, execution and responsive layouts
