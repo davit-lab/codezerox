@@ -1,5 +1,6 @@
 import type { CodeFiles, Check } from './types';
 import type { StudioProject, StudioStage } from './studio';
+import { PRO_HTML, PRO_CSS, PRO_JS } from './ecommercePro';
 
 const IMG = (id: string) => `https://images.unsplash.com/${id}?w=600&q=70&auto=format&fit=crop`;
 const products = [
@@ -49,11 +50,25 @@ const defs: Def[] = [
   { title: 'ფუტერი და მობილური', concept: 'media query', explanation: 'დასრულებულ მაღაზიას სჭირდება ფუტერი მიწოდების ინფორმაციით და გამოწერის ფორმით. 700px-ზე ქვემოთ ბანერი ერთ სვეტად ეწყობა და მენიუ იმალება.', task: 'დაამატე footer.foot, form.news ელფოსტის ველით და @media წესი მობილურისთვის.', snippet: '@media(max-width:700px){ .hero{grid-template-columns:1fr} }', checks: [{ label: 'ფუტერი არის', selector: 'footer.foot' }, { label: 'ელფოსტის ველი სავალდებულოა', selector: '.news input', attribute: 'required' }],
     review: ['მობილურზე ჰორიზონტალური სქროლი არ ჩნდება.'], files: { html: H.header + '\n' + shop(true) + '\n' + H.drawer + '\n' + H.footer, css: C.base + C.hero + C.grid + C.filters + C.drawer + C.footer, js: J.filter + J.cart } },
 ];
+const allCss = C.base + C.hero + C.grid + C.filters + C.drawer + C.footer;
+const drawerPro = H.drawer.replace('  <div class="total">', PRO_HTML.ship + '\n  <div class="total">');
+const page = (drawer: string, extras: string) => H.header + '\n' + shop(true) + '\n' + drawer + '\n' + H.footer + '\n' + extras;
+defs.push(
+  { title: 'Quick View — პროდუქტის დეტალები', concept: 'მოდალური ფანჯარა', explanation: 'ფოტოზე დაჭერისას იხსნება დეტალური ბარათი: გალერეა, ფერი, ზომა და მარაგი. პროდუქტების მონაცემები ერთ catalog მასივშია, ამიტომ ერთი openQuick(i) ფუნქცია ნებისმიერ ნივთს აჩვენებს. Escape-ით და ფონზე დაჭერით იხურება.', task: 'დაამატე div.qv მოდალი, catalog მასივი და openQuick(i): გალერეის მინიატურები, ფერისა და ზომის არჩევა, მარაგის სტატუსი.', snippet: "qv.querySelector('.qv-name').textContent = p.name;\nqv.hidden = false;",
+    checks: [{ label: 'მოდალი არსებობს', selector: '.qv[role=dialog]' }, { label: 'გალერეა არის', selector: '.qv-thumbs' }, { label: 'ზომის ამომრჩევი', selector: '.qv-sizes' }, { label: 'მარაგის სტატუსი', selector: '.qv-stock' }],
+    review: ['ამოწურული ზომა გადახაზულია და მისი არჩევა შეუძლებელია.', 'Escape მოდალს ხურავს.'], files: { html: page(H.drawer, PRO_HTML.quick + '\n' + PRO_HTML.toast), css: allCss + PRO_CSS.quick + PRO_CSS.cart, js: J.filter + PRO_JS.data + PRO_JS.cartSimple + PRO_JS.quick } },
+  { title: 'სრული კალათა და Toast', concept: 'რაოდენობა, მარაგი, პროგრესი', explanation: 'ნამდვილ კალათაში ერთი ნივთი ორჯერ არ ჩნდება — იზრდება რაოდენობა. +/− მარაგს ვერ გადააჭარბებს, Toast ადასტურებს ყოველ მოქმედებას, ხოლო პროგრეს-ბარი აჩვენებს, რამდენი აკლია უფასო მიწოდებას (150 ₾).', task: 'გადააკეთე cart ობიექტების მასივად {i,size,color,q}, დაამატე +/−, წაშლა, ბეიჯის ანიმაცია, toast() და .ship პროგრეს-ბარი.', snippet: "if (found) found.q++;\nelse cart.push({ i, size, color, q: 1 });\nrender();",
+    checks: [{ label: 'Toast შეტყობინება', selector: '.toast[role=status]' }, { label: 'მიწოდების პროგრესი', selector: '.ship-bar' }, { label: 'კალათის პანელი', selector: 'aside.drawer' }],
+    review: ['იგივე ზომის ხელახლა დამატება რაოდენობას ზრდის.', 'უფასო მიწოდების ზოლი ივსება.'], files: { html: page(drawerPro, PRO_HTML.quick + '\n' + PRO_HTML.toast), css: allCss + PRO_CSS.quick + PRO_CSS.cart, js: J.filter + PRO_JS.data + PRO_JS.cart + PRO_JS.quick } },
+  { title: 'Checkout და შეკვეთის დადასტურება', concept: 'ფორმის ვალიდაცია და ეკრანების მართვა', explanation: 'ბოლო ნაბიჯი: მისამართის ფორმა checkValidity()-ით, პრომო-კოდის შემოწმება (CODE10 = −10%), მიწოდების საფასურის გამოთვლა და წარმატების ეკრანი შეკვეთის ნომრით. ერთი ფორმა ორ მდგომარეობას — „ფორმა“ და „დასრულებულია“ — hidden ატრიბუტით ცვლის.', task: 'დაამატე div.co: სახელი, ტელეფონი (pattern 5XXXXXXXX), მისამართი, პრომო-კოდი, ჯამები და .co-done ეკრანი #ORD ნომრით.', snippet: "if (code === 'CODE10') discount = .1;\nco.querySelector('.co-done').hidden = false;",
+    checks: [{ label: 'Checkout ფორმა', selector: '.co form' }, { label: 'ტელეფონის ვალიდაცია', selector: 'input[name=phone]', attribute: 'pattern' }, { label: 'პრომო-კოდის ველი', selector: 'input[name=promo]' }, { label: 'წარმატების ეკრანი', selector: '.co-done' }],
+    review: ['ცარიელი ველით გადახდა არ ხდება.', 'CODE10 ჯამს 10%-ით ამცირებს.', 'შეკვეთის შემდეგ კალათა ცარიელდება.'], files: { html: page(drawerPro, PRO_HTML.quick + '\n' + PRO_HTML.toast + '\n' + PRO_HTML.checkout), css: allCss + PRO_CSS.quick + PRO_CSS.cart + PRO_CSS.checkout, js: J.filter + PRO_JS.data + PRO_JS.cart + PRO_JS.quick + PRO_JS.checkout } },
+);
 const stages: StudioStage[] = defs.map((d, i) => ({ id: i + 1, title: d.title, concept: d.concept, explanation: d.explanation, task: d.task, snippet: d.snippet, hints: [d.task, 'შეადარე შენი შედეგი „სასურველ დიზაინს“.'], checks: d.checks, review: d.review, starter: i ? { ...defs[i - 1].files } : { html: '', css: '', js: '' }, solution: d.files, transfer: false }));
 
 export const ecommerceProject: StudioProject = {
-  id: 'mercat', title: 'MERCAT — ონლაინ მაღაზია', subtitle: 'რეალური ეკომერს საიტი: კატალოგი, ფილტრი, კალათა და ჯამის დათვლა.', kind: 'ონლაინ მაღაზია', level: 2, minutes: 180,
-  skills: ['პროდუქტის ბადე', 'ფილტრი', 'კალათა', 'state → render', 'ადაპტაცია'], lessons: [], accent: '#c2410c', paper: '#f6f3ee', ink: '#161513',
+  id: 'mercat', title: 'MERCAT — ონლაინ მაღაზია', subtitle: 'რეალური ეკომერს საიტი: კატალოგი, ფილტრი, კალათა და ჯამის დათვლა.', kind: 'ონლაინ მაღაზია', level: 2, minutes: 300,
+  skills: ['პროდუქტის ბადე', 'ფილტრი', 'Quick View', 'კალათა და მარაგი', 'Checkout', 'ადაპტაცია'], lessons: [], accent: '#c2410c', paper: '#f6f3ee', ink: '#161513',
   brief: 'ააწყე მინიმალისტური, რედაქციული სტილის მაღაზია — ზედმეტი ეფექტების გარეშე, სადაც პროდუქტი მთავარია.', audience: 'მყიდველი, რომელსაც სწრაფად სურს ნივთის პოვნა და შეძენა.',
   reuse: 'იგივე ბადე, ფილტრი და კალათა გამოდგება ტანსაცმლის, წიგნების ან ტექნიკის მაღაზიაში — მხოლოდ მონაცემები იცვლება.',
   cover: IMG('photo-1523275335684-37898b6baf30'), preview: stages[stages.length - 1].solution, stages,
