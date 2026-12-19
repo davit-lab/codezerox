@@ -85,6 +85,20 @@
       "when": 1797703098633,
       "tag": "0011_harden_xp_reset_codes_vacancy_tier",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797703340161,
+      "tag": "0012_add_hacklingo_learning_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797703604390,
+      "tag": "0013_align_hacklingo_progress_account_key",
+      "breakpoints": true
     }
   ]
 }

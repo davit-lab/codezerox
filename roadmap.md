@@ -13,3 +13,10 @@
 - [ ] Update library/detail/card progress consistently and preserve existing reading positions
 - [ ] Add a resizable, mobile-friendly code tester with language templates, input and output
 - [ ] Verify progress rules, signed-in persistence, execution and responsive layouts
+
+# ჰაკლინგოს დამატება
+
+- [x] ატვირთული მასალების გადმოტანა არსებული ვიზუალით, იზოლირებულ სასწავლო სივრცეში
+- [x] დესკტოპ და მობილურ ნავიგაციაში ჰაკლინგოს დამატება
+- [x] საერთო ანგარიშით პროგრესის უსაფრთხო შენახვა
+- [x] გვერდების, ლაბების და მობილური ნავიგაციის შემოწმება

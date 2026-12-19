@@ -1,0 +1,2 @@
+ALTER TABLE public.hacklingo_progress DROP CONSTRAINT hacklingo_progress_user_id_fkey;
+ALTER TABLE public.hacklingo_progress ADD CONSTRAINT hacklingo_progress_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(user_id) ON DELETE CASCADE;

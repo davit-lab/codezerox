@@ -2437,6 +2437,33 @@ export type Database = {
           },
         ]
       }
+      hacklingo_progress: {
+        Row: {
+          progress: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          progress?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          progress?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hacklingo_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       hero_banners: {
         Row: {
           created_at: string

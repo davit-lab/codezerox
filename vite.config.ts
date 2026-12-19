@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => ({
       registerType: "autoUpdate",
       includeAssets: ["favicon.png", "favicon.ico"],
       workbox: {
-        navigateFallbackDenylist: [/^\/~oauth/, /^\/codelingo-app\.html/],
+        navigateFallbackDenylist: [/^\/~oauth/, /^\/codelingo-app\.html/, /^\/hacklingo-app\.html/],
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
@@ -122,6 +122,7 @@ export default defineConfig(({ mode }) => ({
       input: {
         main: path.resolve(__dirname, "index.html"),
         codelingo: path.resolve(__dirname, "codelingo-app.html"),
+        hacklingo: path.resolve(__dirname, "hacklingo-app.html"),
       },
     },
   },

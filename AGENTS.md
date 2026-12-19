@@ -6,3 +6,6 @@
 - Reader completion uses highest_page_read and completed_at, never last_page; preserve resume position separately because navigation is not evidence of reading.
 - Reader progress writes use the owner-scoped save_book_reading_progress RPC for atomic sequential advancement; retain existing RLS and never infer legacy completion.
 - Reader practice reuses the lazy playground editor and authenticated run-code function; web examples run in an allow-scripts-only sandbox and drafts are device-local per account and book.
+
+- Hacklingo (src/hacklingo) is an isolated Vite iframe entry (hacklingo-app.html) at /hacklingo; its adapter uses the existing React Router in the iframe, and its own Tailwind v3 config preserves imported styles without changing the main site. Why: the uploaded academy uses a different router and CSS version.
+- Hacklingo simulation progress belongs only to hacklingo_progress, owner-scoped through the shared auth client; virtual rewards never grant money or subscriptions. Why: keep learning state separate from paid access and site credits.

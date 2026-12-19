@@ -76,6 +76,10 @@ const Header = () => {
                     <span className="material-symbols-rounded">school</span>
                     კოდელინგო
                   </Link>
+                  <Link to="/hacklingo" className={`nav-dropdown-item ${isActive('/hacklingo') ? 'active' : ''}`}>
+                    <span className="material-symbols-rounded">security</span>
+                    ჰაკლინგო
+                  </Link>
                   <Link to="/playground" className={`nav-dropdown-item ${isActive('/playground') ? 'active' : ''}`}>
                     <span className="material-symbols-rounded">code_blocks</span>
                     კოდის ედიტორი
@@ -209,6 +213,10 @@ const Header = () => {
             <Link to="/codelingo" className={`mobile-nav-link ${isActive('/codelingo') ? 'active' : ''}`}>
               <span className="material-symbols-rounded">school</span>
               კოდელინგო
+            </Link>
+            <Link to="/hacklingo" className={`mobile-nav-link ${isActive('/hacklingo') ? 'active' : ''}`}>
+              <span className="material-symbols-rounded">security</span>
+              ჰაკლინგო
             </Link>
             <Link to="/playground" className={`mobile-nav-link ${isActive('/playground') ? 'active' : ''}`}>
               <span className="material-symbols-rounded">code_blocks</span>
