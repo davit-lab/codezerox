@@ -10,6 +10,8 @@ import { findLesson } from '@/hacklingo/data/theory';
 import { collectEvidence, emptyEvidence, investigationReady, reportCorrect } from '@/hacklingo/lib/academyEngine';
 import { createBankDatabase, executeWebRequest, newWebSession, type LabResponse, type WebSession } from '@/hacklingo/lib/webLabEngine';
 import { finishInvestigation, useProgress } from '@/hacklingo/lib/progress';
+import { useAccess } from '@/hacklingo/lib/access';
+import { ProChip } from '@/hacklingo/components/Paywall';
 
 export const Route = createFileRoute('/learn')({
   validateSearch: (search: Record<string, unknown>): { case?: string } => (typeof search['case'] === 'string' ? { case: search['case'] } : {}),
@@ -30,8 +32,8 @@ function CasePage() {
 }
 
 function CaseCatalog({ invalid }: { invalid: boolean }) {
-  const p = useProgress(); const t = academy.cases;
-  return <div><header className="mb-8"><h1 className="text-3xl">{t.title}</h1><p className="mt-3 text-sm leading-7 text-muted-foreground">{t.intro}</p><p className="mt-2 text-xs text-primary">{investigations.length} {t.count}</p>{invalid && <p role="alert" className="mt-4 text-warning">{t.invalid}</p>}</header><div className="grid gap-5 sm:grid-cols-2">{investigations.map((item, i) => { const completed = p.wallet.rewards.includes(item.id); return <article key={item.id} className="card3d flex flex-col p-5"><div className="mb-3 flex justify-between gap-2"><span className="text-xs font-bold text-primary">{String(i + 1).padStart(2, '0')} · {item.category}</span>{completed && <Check className="size-5 shrink-0 text-success" />}</div><h2 className="text-xl">{item.title}</h2><p className="mt-3 flex-1 text-sm leading-7 text-muted-foreground">{item.summary}</p><p className="my-4 text-xs text-muted-foreground">{item.duration} · {getInvestigationGuide(item.id)?.theoryIds.length} {t.theory} · +{item.xp} XP</p><Button asChild variant={completed ? 'outline' : 'chunky'}><Link to="/learn" search={{ case: item.id }}>{completed ? t.review : t.open}<ArrowRight /></Link></Button></article>; })}</div></div>;
+  const p = useProgress(); const t = academy.cases; const access = useAccess();
+  return <div><header className="mb-8"><h1 className="text-3xl">{t.title}</h1><p className="mt-3 text-sm leading-7 text-muted-foreground">{t.intro}</p><p className="mt-2 text-xs text-primary">{investigations.length} {t.count}</p>{invalid && <p role="alert" className="mt-4 text-warning">{t.invalid}</p>}</header><div className="grid gap-5 sm:grid-cols-2">{investigations.map((item, i) => { const completed = p.wallet.rewards.includes(item.id); const open = access.canOpen('cases', item.id); return <article key={item.id} className={`card3d flex flex-col p-5 ${open ? '' : 'opacity-75'}`}><div className="mb-3 flex justify-between gap-2"><span className="text-xs font-bold text-primary">{String(i + 1).padStart(2, '0')} · {item.category}</span>{completed && <Check className="size-5 shrink-0 text-success" />}{!open && <ProChip />}</div><h2 className="text-xl">{item.title}</h2><p className="mt-3 flex-1 text-sm leading-7 text-muted-foreground">{open ? item.summary : 'ეს გამოძიება Pro პაკეტით იხსნება.'}</p><p className="my-4 text-xs text-muted-foreground">{item.duration} · {getInvestigationGuide(item.id)?.theoryIds.length} {t.theory} · +{item.xp} XP</p>{open ? <Button asChild variant={completed ? 'outline' : 'chunky'}><Link to="/learn" search={{ case: item.id }}>{completed ? t.review : t.open}<ArrowRight /></Link></Button> : <Button asChild variant="outline"><Link to="/pro"><LockKeyhole />Pro-ით გახსნა</Link></Button>}</article>; })}</div></div>;
 }
 
 function Investigation({ caseId }: { caseId: string }) {

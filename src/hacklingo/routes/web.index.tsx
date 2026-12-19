@@ -2,6 +2,8 @@ import { createFileRoute, Link } from '@/hacklingo/router';
 import { Flag, Globe2 } from 'lucide-react';
 import { webLabCopy, webRooms } from '@/hacklingo/data/web-rooms';
 import { useProgress } from '@/hacklingo/lib/progress';
+import { useAccess } from '@/hacklingo/lib/access';
+import { ProChip } from '@/hacklingo/components/Paywall';
 
 export const Route = createFileRoute('/web/')({
   head: () => ({
@@ -18,7 +20,7 @@ export const Route = createFileRoute('/web/')({
 });
 
 function WebLabs() {
-  const p = useProgress();
+  const p = useProgress(); const access = useAccess();
   return (
     <div>
       <h1 className="mb-1 text-3xl">{webLabCopy.title}</h1>
@@ -27,12 +29,13 @@ function WebLabs() {
       <div className="grid gap-4 sm:grid-cols-2">
         {webRooms.map((r) => {
           const solved = ['recon', 'exploit', 'defense', 'explain'].filter((t) => p.tasks.includes(`web-${r.id}:${t}`)).length;
+          const open = access.canOpen('web', r.id);
           return (
-            <Link key={r.id} to="/web/$roomId" params={{ roomId: r.id }} className="card3d flex flex-col p-5">
-              <div className="mb-3 flex items-center justify-between"><span className="flex items-center gap-2 font-mono text-xs font-extrabold text-muted-foreground"><Globe2 className="h-4 w-4" /> {r.host}</span><span className="rounded-full bg-primary/20 px-3 py-1 text-xs font-black text-primary">{r.difficulty}</span></div>
+            <Link key={r.id} to={open ? '/web/$roomId' : '/pro'} params={{ roomId: r.id }} className={`card3d flex flex-col p-5 ${open ? '' : 'opacity-70'}`}>
+              <div className="mb-3 flex items-center justify-between"><span className="flex items-center gap-2 font-mono text-xs font-extrabold text-muted-foreground"><Globe2 className="h-4 w-4" /> {r.host}</span>{open ? <span className="rounded-full bg-primary/20 px-3 py-1 text-xs font-black text-primary">{r.difficulty}</span> : <ProChip />}</div>
               <h2 className="font-mono text-2xl text-primary">{r.name}</h2>
               <p className="mt-0.5 text-xs font-black uppercase tracking-wider text-muted-foreground">{r.category} · {r.minutes} წთ</p>
-              <p className="mt-3 flex-1 text-sm leading-relaxed text-foreground/85">{r.story}</p>
+              <p className="mt-3 flex-1 text-sm leading-relaxed text-foreground/85">{open ? r.story : 'ეს ლაბი Pro პაკეტით იხსნება.'}</p>
               <div className="mt-4 flex items-center gap-3"><div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-success transition-all" style={{ width: `${(solved / 4) * 100}%` }} /></div><span className="flex items-center gap-1 text-sm font-black text-muted-foreground"><Flag className="h-4 w-4" /> {solved}/4</span></div>
             </Link>
           );

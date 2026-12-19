@@ -9,3 +9,4 @@
 
 - Hacklingo (src/hacklingo) is an isolated Vite iframe entry (hacklingo-app.html) at /hacklingo; its adapter uses the existing React Router in the iframe, and its own Tailwind v3 config preserves imported styles without changing the main site. Why: the uploaded academy uses a different router and CSS version.
 - Hacklingo simulation progress belongs only to hacklingo_progress, owner-scoped through the shared auth client; virtual rewards never grant money or subscriptions. Why: keep learning state separate from paid access and site credits.
+- Hacklingo Pro access comes only from hacklingo_subscriptions (written by flitt-payment-callback or the admin RPC); price is read server-side from pricing_config key hacklingo_pro; the free limit lives in src/hacklingo/lib/access.ts and every detail route is checked by AccessGuard. Why: one rule for lists and direct links.

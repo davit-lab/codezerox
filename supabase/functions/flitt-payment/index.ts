@@ -82,6 +82,8 @@ async function priceItems(admin: any, userId: string, raw: any[]): Promise<any[]
       out.push({ type: t, child_id: typeof i.child_id === "string" ? i.child_id.slice(0, 64) : undefined, name: String(i.name || "Kids").slice(0, 200), price: await cfg("kids_monthly") });
     } else if (t === "codelingo_pro") {
       out.push({ type: t, title: "კოდელინგო Pro — 30 დღე", price: await cfg("codelingo_pro") });
+    } else if (t === "hacklingo_pro") {
+      out.push({ type: t, title: "ჰაკლინგო Pro — 30 დღე", price: await cfg("hacklingo_pro") });
     } else if (PRICING_KEYS[t]) {
       const key = String(i.pricing_key || "");
       if (!PRICING_KEYS[t].includes(key)) throw new Error("Unknown package");

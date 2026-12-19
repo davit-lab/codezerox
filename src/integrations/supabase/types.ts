@@ -2464,6 +2464,42 @@ export type Database = {
           },
         ]
       }
+      hacklingo_subscriptions: {
+        Row: {
+          amount_gel: number
+          expires_at: string
+          started_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_gel?: number
+          expires_at: string
+          started_at?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_gel?: number
+          expires_at?: string
+          started_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hacklingo_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       hero_banners: {
         Row: {
           created_at: string
@@ -4944,6 +4980,21 @@ export type Database = {
         }
         Returns: number
       }
+      admin_hacklingo_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          cases_done: number
+          email: string
+          full_name: string
+          last_active: string
+          lessons_done: number
+          pro_expires: string
+          pro_status: string
+          tasks_done: number
+          user_id: string
+          xp: number
+        }[]
+      }
       admin_list_users: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4960,6 +5011,10 @@ export type Database = {
         Returns: undefined
       }
       admin_set_codelingo_pro: {
+        Args: { _days: number; _user_id: string }
+        Returns: undefined
+      }
+      admin_set_hacklingo_pro: {
         Args: { _days: number; _user_id: string }
         Returns: undefined
       }

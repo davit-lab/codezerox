@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@/hacklingo/router";
 import { Flag, Server } from "lucide-react";
 import { labs } from "@/hacklingo/data/labs";
 import { useProgress } from "@/hacklingo/lib/progress";
+import { useAccess } from "@/hacklingo/lib/access";
+import { ProChip } from "@/hacklingo/components/Paywall";
 
 export const Route = createFileRoute("/practice/")({
   head: () => ({
@@ -24,7 +26,7 @@ const diffStyle: Record<string, string> = {
 };
 
 function Practice() {
-  const p = useProgress();
+  const p = useProgress(); const access = useAccess();
   return (
     <div>
       <h1 className="mb-1 text-3xl">პრაქტიკა</h1>
@@ -40,17 +42,18 @@ function Practice() {
         {labs.map((l) => {
           const solved = l.tasks.filter((t) => p.tasks.includes(`${l.id}:${t.id}`)).length;
           const pct = (solved / l.tasks.length) * 100;
+          const open = access.canOpen("labs", l.id);
           return (
-            <Link key={l.id} to="/practice/$labId" params={{ labId: l.id }} className="card3d flex flex-col p-5">
+            <Link key={l.id} to={open ? "/practice/$labId" : "/pro"} params={{ labId: l.id }} className={`card3d flex flex-col p-5 ${open ? "" : "opacity-70"}`}>
               <div className="mb-3 flex items-center justify-between">
                 <span className="flex items-center gap-2 font-mono text-xs font-extrabold text-muted-foreground">
                   <Server className="h-4 w-4" /> {l.ip}
                 </span>
-                <span className={`rounded-full px-3 py-1 text-xs font-black ${diffStyle[l.difficulty]}`}>{l.difficulty}</span>
+                {open ? <span className={`rounded-full px-3 py-1 text-xs font-black ${diffStyle[l.difficulty]}`}>{l.difficulty}</span> : <ProChip />}
               </div>
               <h2 className="font-mono text-2xl text-primary">{l.title}</h2>
               <p className="mt-0.5 text-xs font-black uppercase tracking-wider text-muted-foreground">{l.kind}</p>
-              <p className="mt-3 flex-1 text-sm leading-relaxed text-foreground/85">{l.story}</p>
+              <p className="mt-3 flex-1 text-sm leading-relaxed text-foreground/85">{open ? l.story : "ეს ლაბი Pro პაკეტით იხსნება."}</p>
               <div className="mt-4 flex items-center gap-3">
                 <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
                   <div className="h-full rounded-full bg-success transition-all" style={{ width: `${pct}%` }} />

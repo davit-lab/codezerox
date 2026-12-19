@@ -2,6 +2,9 @@ import { createFileRoute } from "@/hacklingo/router";
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { glossary, glossaryCats } from "@/hacklingo/data/glossary";
+import { Link } from "@/hacklingo/router";
+import { FREE_TERMS, useAccess } from "@/hacklingo/lib/access";
+import { ProChip } from "@/hacklingo/components/Paywall";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -18,6 +21,7 @@ export const Route = createFileRoute("/terms")({
 });
 
 function Terms() {
+  const access = useAccess();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("ყველა");
   const [open, setOpen] = useState<string | null>(null);
@@ -32,7 +36,7 @@ function Terms() {
   return (
     <div>
       <h1 className="mb-1 text-3xl">ტერმინები</h1>
-      <p className="mb-6 text-muted-foreground">{glossary.length} ტერმინი. დააჭირე ბარათს, რომ გახსნა.</p>
+      <p className="mb-6 text-muted-foreground">{glossary.length} ტერმინი. განმარტების სრულად სანახავად დააჭირე ბარათს.{!access.pro && ` უფასო პაკეტით ღიაა პირველი ${FREE_TERMS} ტერმინი.`}</p>
 
       <div className="card3d mb-4 flex items-center gap-3 px-4 py-3">
         <Search className="h-5 w-5 text-muted-foreground" />
@@ -60,6 +64,12 @@ function Terms() {
       <div className="grid gap-3 sm:grid-cols-2">
         {list.map((t) => {
           const isOpen = open === t.term;
+          if (!access.canOpen("terms", t.term)) return (
+            <Link key={t.term} to="/pro" className="card3d p-4 text-left opacity-70" aria-label={`${t.term} — Pro`}>
+              <div className="flex items-center justify-between gap-2"><span className="font-mono text-lg font-extrabold text-primary">{t.term}</span><ProChip /></div>
+              <p className="mt-2 text-sm text-muted-foreground">განმარტება Pro პაკეტით იხსნება.</p>
+            </Link>
+          );
           return (
             <button key={t.term} onClick={() => setOpen(isOpen ? null : t.term)} className="card3d p-4 text-left" aria-expanded={isOpen}>
               <div className="flex items-center justify-between gap-2">

@@ -59,6 +59,7 @@ import AdminActivity from "./pages/AdminActivity";
 import NotFound from "./pages/NotFound";
 import AdminPricing from "./pages/AdminPricing";
 import AdminCodelingo from "./pages/AdminCodelingo";
+import AdminHacklingo from "./pages/AdminHacklingo";
 import AdminCredits from "./pages/AdminCredits";
 import PaymentStatus from "./pages/PaymentStatus";
 
@@ -129,6 +130,7 @@ const App = () => {
             <Route path="/user/:userId" element={<UserProfile />} />
             <Route path="/admin/pricing" element={<AdminPricing />} />
             <Route path="/admin/codelingo" element={<AdminCodelingo />} />
+            <Route path="/admin/hacklingo" element={<AdminHacklingo />} />
             <Route path="/admin/credits" element={<AdminCredits />} />
             <Route path="/payment-status" element={<PaymentStatus />} />
             <Route path="/payment/status" element={<PaymentStatus />} />
