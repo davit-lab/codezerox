@@ -1,5 +1,6 @@
 import type { Database, SqlJsStatic } from 'sql.js';
 import { getWebRoom, targetFixtures, type WebRoomId } from '@/hacklingo/data/web-rooms';
+import { executeMoreRequest } from './webLabEngineMore';
 
 export type LabRequest = { method: 'GET' | 'POST'; path: string; body: Record<string, unknown> };
 export type LabResponse = { status: number; data: Record<string, unknown>; exploit: boolean; signature: string };
@@ -175,7 +176,7 @@ export function executeWebRequest(roomId: WebRoomId, session: WebSession, req: L
     const outputs = extra.map(c => c === 'id' ? 'uid=33(www-data) gid=33(www-data)' : c.startsWith('cat') ? 'audit: GEO{arguments_not_shell}' : `sh: ${c.split(' ')[0]}: სასწავლო გარემოში შეზღუდულია`);
     return reply(200, { command: `sh -c "ping -c 1 ${target}"`, output: [ping, ...outputs], flag: 'GEO{arguments_not_shell}' }, true);
   }
-  return reply(404, { error: 'ეს სასწავლო რესურსი არ არსებობს' });
+  return executeMoreRequest(roomId, session, req, secure, url, reply, room?.flag) ?? reply(404, { error: 'ეს სასწავლო რესურსი არ არსებობს' });
 }
 export function isDefenseProof(roomId: WebRoomId, response: LabResponse, priorAttacks: ReadonlySet<string>) {
   if (!priorAttacks.has(response.signature)) return false;

@@ -4,7 +4,7 @@ import { targetContent } from '@/hacklingo/data/target-sites';
 import type { WebRoomId } from '@/hacklingo/data/web-rooms';
 import type { LabResponse } from '@/hacklingo/lib/webLabEngine';
 
-const brands: Record<WebRoomId, { name: string; icon: typeof Building2; subtitle: string }> = {
+const brands: Partial<Record<WebRoomId, { name: string; icon: typeof Building2; subtitle: string }>> = {
   bankcorp: { name: 'BankCorp', icon: Building2, subtitle: targetContent.bank.subtitle },
   shopmart: { name: 'ShopMart', icon: ShoppingBag, subtitle: targetContent.shop.category },
   socialpulse: { name: 'SocialPulse', icon: MessageCircle, subtitle: targetContent.social.subtitle },
@@ -13,7 +13,7 @@ const brands: Record<WebRoomId, { name: string; icon: typeof Building2; subtitle
 };
 
 export function TargetBrand({ room }: { room: WebRoomId }) {
-  const brand = brands[room];
+  const brand = brands[room]!;
   return <div className="flex min-w-0 items-center gap-2.5"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"><brand.icon className="h-5 w-5" /></div><div className="min-w-0"><h2 className="font-sans text-xl">{brand.name}</h2><p className="truncate text-[10px] text-muted-foreground">{brand.subtitle}</p></div></div>;
 }
 

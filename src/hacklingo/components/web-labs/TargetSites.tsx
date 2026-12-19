@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronRight, FileText, Heart, LockKeyhole, Search, ShieldCheck, ShoppingCart, UserRound } from 'lucide-react';
 import { Button } from '@/hacklingo/components/ui/button';
 import { targetContent } from '@/hacklingo/data/target-sites';
-import { targetFixtures, webLabCopy, type WebRoomId } from '@/hacklingo/data/web-rooms';
+import { getWebRoom, targetFixtures, webLabCopy, type WebRoomId } from '@/hacklingo/data/web-rooms';
+import { GenericTarget } from './GenericTarget';
 import type { LabRequest, LabResponse } from '@/hacklingo/lib/webLabEngine';
 import { MissingPage, ResponseError, TargetBrand, TargetFlag, TargetNav } from './TargetChrome';
 
@@ -119,5 +120,7 @@ export function TargetSite({ room, flag, send, secure, onEvidence, path, navigat
   if (room === 'bankcorp') return <Bank send={send} path={path} navigate={navigate} />;
   if (room === 'shopmart') return <Shop send={send} path={path} navigate={navigate} />;
   if (room === 'socialpulse') return <Social send={send} secure={secure} flag={flag} onEvidence={onEvidence} path={path} navigate={navigate} />;
+  const custom = getWebRoom(room);
+  if (custom?.site) return <GenericTarget name={custom.name} site={custom.site} send={send} />;
   return <Vault send={send} path={path} navigate={navigate} />;
 }

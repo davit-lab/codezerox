@@ -32,6 +32,7 @@ const AdminHacklingo = () => {
     toast.success(d >= 36500 ? 'Pro გაიცა უვადოდ' : d > 0 ? `Pro გაიცა ${d} დღით` : 'Pro გაუქმდა'); load();
   };
   const grantByEmail = async () => {
+    if (!Number.isInteger(days) || days < 1) return toast.error('მიუთითე დღეების რაოდენობა (მინიმუმ 1)');
     const { data } = await db.rpc('find_user_by_email', { search_email: email.trim() });
     const u = data?.[0]; if (!u) return toast.error('მომხმარებელი ვერ მოიძებნა');
     await setPro(u.user_id, days); setEmail('');

@@ -1,3 +1,4 @@
+import { moreGuides } from './investigation-guides-more';
 export type RequestPreset = {
   label: string;
   detail: string;
@@ -201,4 +202,4 @@ export const investigationGuides: Record<string, InvestigationGuide> = {
   },
 };
 
-export const getInvestigationGuide = (id: string) => investigationGuides[id];
+export const getInvestigationGuide = (id: string): InvestigationGuide | undefined => investigationGuides[id] ?? moreGuides[id];

@@ -1,6 +1,7 @@
 import type { WebRoomId } from './web-rooms';
 import { extraInvestigations } from './investigations-extra';
 import { moreInvestigations } from './investigations-more';
+import { newInvestigations } from './investigations-new';
 
 export type InvestigationStep = { title: string; short: string; text: string; goal: string };
 export type ReportQuestion = { id: string; label: string; correct: string; options: { id: string; text: string }[] };
@@ -19,6 +20,8 @@ export type InvestigationCase = {
   badgeText: string;
   secureLabel: string;
   hint: string;
+  /** Step-by-step hints, from a gentle nudge to the exact request. Shown one at a time. */
+  hints?: string[];
   evidence: { own: string; foreign: string; blocked: string; legitimate: string };
   steps: [InvestigationStep, InvestigationStep, InvestigationStep, InvestigationStep, InvestigationStep];
   lesson: { heading: string; paragraphs: string[]; vulnerable: string; fixed: string; note: string };
@@ -148,6 +151,6 @@ const coreInvestigations: InvestigationCase[] = [
   },
 ];
 
-export const investigations: InvestigationCase[] = [...coreInvestigations, ...extraInvestigations, ...moreInvestigations];
+export const investigations: InvestigationCase[] = [...coreInvestigations, ...extraInvestigations, ...moreInvestigations, ...newInvestigations];
 export const getInvestigation = (id: string) => investigations.find(item => item.id === id);
 export const investigation = coreInvestigations[0]!;

@@ -17,7 +17,7 @@ export const Route = createFileRoute('/learn')({
   validateSearch: (search: Record<string, unknown>): { case?: string } => (typeof search['case'] === 'string' ? { case: search['case'] } : {}),
   head: () => ({ meta: [
     { title: 'გამოძიებები — ჰაკლინგო' },
-    { name: 'description', content: 'თორმეტი კიბერგამოძიება: შეაგროვე მტკიცებულება, გადაამოწმე დაცვა და მოამზადე ანგარიში.' },
+    { name: 'description', content: 'ოცი კიბერგამოძიება: შეაგროვე მტკიცებულება, გადაამოწმე დაცვა და მოამზადე ანგარიში.' },
     { property: 'og:title', content: 'კიბერგამოძიებები — ჰაკლინგო' },
     { property: 'og:description', content: 'სიღრმისეული ქართული გაკვეთილები, ლოკალური ექსპერიმენტები და ცოდნის შემოწმება.' },
     { property: 'og:type', content: 'article' }, { name: 'twitter:card', content: 'summary_large_image' },

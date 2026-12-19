@@ -61,6 +61,7 @@ function ProgressGate({ children }: { children: ReactNode }) {
     return () => configureProgress(null, {});
   }, [user?.id, loading, progress.isSuccess, progress.data]);
   if (progress.isError && user) return <div className="loading-screen" role="alert"><p>პროგრესი ვერ ჩაიტვირთა.</p><button className="btn3d btn-primary" onClick={() => progress.refetch()}>ხელახლა ცდა</button></div>;
+  if (plan.isError && user) return <div className="loading-screen" role="alert"><p>პაკეტის მდგომარეობა ვერ ჩაიტვირთა.</p><button className="btn3d btn-primary" onClick={() => plan.refetch()}>ხელახლა ცდა</button></div>;
   if (loading || (user && plan.isLoading) || readyFor !== (user?.id ?? "guest")) return <div className="loading-screen" role="status">ჰაკლინგო იტვირთება…</div>;
   return <>
     {!user && <div role="status" className="border-b border-border bg-sidebar px-4 py-2 text-center text-xs text-muted-foreground">სტუმრად მხოლოდ გაცნობითი მასალაა ღია. პროგრესის შესანახად და Pro პაკეტის შესაძენად <a href="/auth" target="_top" className="text-primary underline">შექმენი ანგარიში ან შედი</a>.</div>}

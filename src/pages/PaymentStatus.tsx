@@ -19,6 +19,8 @@ const ITEM_TYPE_LABELS: Record<string, string> = {
   kids_activation: 'საბავშვო ანგარიში',
   mentoring: 'მენტორინგი',
   exam: 'სასერთიფიკაციო გამოცდა',
+  codelingo_pro: 'კოდელინგო',
+  hacklingo_pro: 'ჰაკლინგო',
 };
 
 
@@ -145,6 +147,9 @@ const PaymentStatus = () => {
                 )}
 
                 <div className="flex gap-3 justify-center flex-wrap">
+                  {success && items.some(it => it.type === 'hacklingo_pro') && (
+                    <Link to="/hacklingo" className="h-11 px-5 bg-primary text-primary-foreground rounded-xl font-semibold inline-flex items-center gap-2 hover:bg-primary/90">ჰაკლინგოში დაბრუნება</Link>
+                  )}
                   <Link to="/" className="h-11 px-5 bg-primary text-primary-foreground rounded-xl font-semibold inline-flex items-center gap-2 hover:bg-primary/90">
                     <Home className="w-4 h-4" /> მთავარი
                   </Link>

@@ -1,14 +1,20 @@
 import type { Block } from './types';
 import { b } from './types';
+import { moreRooms } from './web-rooms-more';
 
-export type WebRoomId = 'bankcorp' | 'shopmart' | 'socialpulse' | 'vaultdesk' | 'netdiag';
+export type WebRoomId = 'bankcorp' | 'shopmart' | 'socialpulse' | 'vaultdesk' | 'netdiag' | 'passport' | 'tokendesk' | 'filedrop' | 'linkgate' | 'routerpanel';
+/** A simple practice site drawn from data: each form sends one request. `{name}` in the path is replaced by the field value. */
+export type SiteField = { name: string; label: string; value: string; type?: 'text' | 'password' };
+export type SiteForm = { id: string; title: string; note: string; method: 'GET' | 'POST'; path: string; fields: SiteField[]; submit: string };
+export type SiteSpec = { tagline: string; heading: string; intro: string; hue: number; forms: SiteForm[]; footer: string };
 export interface WebRoom {
   id: WebRoomId; name: string; host: string; category: string; difficulty: string; minutes: number;
   story: string; objective: string; flag: string; initialPath: string; request: { method: 'GET' | 'POST'; path: string; body: string };
   chapters: { title: string; blocks: Block[] }[]; hints: string[]; question: string; answers: string[]; source: string; fixedSource: string;
+  site?: SiteSpec;
 }
 export const webLabCopy = {
-  title: 'ვებ-საიტების უსაფრთხოება', subtitle: 'ოთხი სამიზნე. ოთხი გამოძიება.',
+  title: 'ვებ-საიტების უსაფრთხოება', subtitle: 'ათი სასწავლო საიტი, რომლებიც შეგიძლია უშიშრად გატეხო.',
   scope: 'მოქმედი სასწავლო ვებ-აპები შენს ბრაუზერში: SQL სრულდება SQLite-ში, ხოლო XSS — იზოლირებულ გვერდში. ეს არ არის ცალკე სერვერი ან ვირტუალური მანქანა; ქსელური მოთხოვნების ჟურნალი შიდა სასწავლო ტრანსპორტს ასახავს. გამოიყენე მხოლოდ გამოგონილი მონაცემები.',
   legacy: 'ტერმინალური სავარჯიშოები', steps: ['შეისწავლე მოთხოვნა', 'მოიპოვე და წარადგინე ფლაგი', 'შეამოწმე დაცვა', 'ახსენი მიზეზი'],
   taskDetails: ['შეასრულე ჩვეულებრივი მოქმედება საიტზე და შეამოწმე მისი მოთხოვნა ჟურნალში.', 'ფლაგი ჩაითვლება მხოლოდ ამ სესიაში შეტევის წარმატებით შესრულების შემდეგ.', 'ჯერ გამოიყენე მოწყვლადობა, შემდეგ იგივე მოთხოვნა გაიმეორე დაცულ რეჟიმში.', 'უპასუხე ქვემოთ მოცემულ შემაჯამებელ კითხვას.'],
@@ -20,7 +26,7 @@ export const webLabCopy = {
   labels: { login: 'შესვლა', username: 'მომხმარებელი', password: 'პაროლი', logout: 'გამოსვლა', products: 'კატალოგი', orders: 'ჩემი შეკვეთა', invoice: 'შეკვეთის გახსნა', orderId: 'შეკვეთის ნომერი', search: 'ძებნა', publish: 'გამოქვეყნება', comment: 'კომენტარი', file: 'ფაილის გზა', open: 'გახსნა', documents: 'დოკუმენტები', balance: 'ბალანსი', account: 'ანგარიში', recent: 'ბოლო ოპერაციები', posts: 'დისკუსია', result: 'შედეგი', secured: 'დაცულია', clear: 'ჟურნალის გასუფთავება' },
 };
 const shared = [b.info('ყველა ანგარიში და ჩანაწერი გამოგონილია. ნებართვა ვრცელდება მხოლოდ ამ ოთახზე; გარე საიტების ან ადამიანების მონაცემებზე — არა.')];
-export const webRooms: WebRoom[] = [
+const coreRooms: WebRoom[] = [
   {
     id: 'bankcorp', name: 'BankCorp', host: 'bankcorp.lab', category: 'SQL Injection', difficulty: 'მარტივი', minutes: 35,
     story: 'ბანკის პირადი სივრცე აერთიანებს ანგარიშებს, ოპერაციებსა და შეზღუდულ ანგარიშგებას. გამოიკვლიე შესვლის ფორმა და ადმინისტრატორის აუდიტის დოკუმენტამდე მიმავალი გზა.',
@@ -83,6 +89,7 @@ export const webRooms: WebRoom[] = [
     fixedSource: 'const path = normalize("/srv/public/" + filename);\nif (!path.startsWith("/srv/public/")) return response(403);\nreturn files[path] ? response(200, files[path]) : response(404);',
   },
 ];
+export const webRooms: WebRoom[] = [...coreRooms, ...moreRooms];
 export const getWebRoom = (id: string) => webRooms.find(room => room.id === id);
 export const targetFixtures = {
   users: [ { id: 7, username: 'nino', password: 'training123', role: 'customer' }, { id: 1, username: 'admin', password: 'lab-only-6Qp4W', role: 'admin' } ],

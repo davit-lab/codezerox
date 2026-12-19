@@ -31,7 +31,7 @@ function Callout({ tone, icon, children }: { tone: "tip" | "warn" | "info"; icon
     warn: "border-warning bg-warning/10",
     info: "border-primary bg-primary/10",
   }[tone];
-  const label = { tip: "რჩევა", warn: "ყურადღება", info: "ინფო" }[tone];
+  const label = { tip: "მინიშნება", warn: "ყურადღება", info: "ინფო" }[tone];
   return (
     <div className={`my-5 flex gap-3 rounded-2xl border-2 p-4 ${styles}`}>
       <div className="mt-0.5 shrink-0">{icon}</div>

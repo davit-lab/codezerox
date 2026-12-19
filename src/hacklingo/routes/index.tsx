@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@/hacklingo/router';
-import { ArrowRight, BookOpen, Check, Coins, FileSearch, Gift, Globe2, Lightbulb, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Coins, FileSearch, Gift, Globe2, Zap } from 'lucide-react';
 import { Button } from '@/hacklingo/components/ui/button';
 import { Mascot } from '@/hacklingo/components/Mascot';
 import { academy } from '@/hacklingo/data/academy';
@@ -25,6 +25,8 @@ function Home() {
   const casesDone = investigations.filter(item => p.wallet.rewards.includes(item.id)).length;
   return <div className="academy-home">
     <header className="home-heading"><div><p className="mb-2 text-xs font-bold text-primary">{t.eyebrow}</p><h1 className="text-3xl leading-tight sm:text-4xl">{t.title}</h1><p className="mt-3 text-sm leading-7 text-muted-foreground">{t.intro}</p></div><Mascot size={86} /></header>
+    <div className="stat-row mb-6" aria-label={t.progress}><div className="stat-tile"><strong>{casesDone}/{investigations.length}</strong><span>გამოძიება დასრულებულია</span></div><div className="stat-tile"><strong>{p.lessons.length}/{allLessons.length}</strong><span>გაკვეთილი წაკითხულია</span></div><div className="stat-tile"><strong>{p.xp}</strong><span>XP — გამოცდილების ქულა</span></div><div className="stat-tile"><strong>{p.streak}</strong><span>დღე ზედიზედ</span></div></div>
+    {casesDone === 0 && <section aria-label="როგორ დავიწყო"><h2 className="text-lg">პირველად ხარ აქ? ასე დაიწყე</h2><div className="start-steps"><div className="start-step"><b>1</b><div><h3>წაიკითხე მოკლე გაკვეთილი</h3><p>თითო 6–12 წუთია. უცხო სიტყვა იქვე, მარტივად არის ახსნილი.</p></div></div><div className="start-step"><b>2</b><div><h3>გახსენი გამოძიება</h3><p>სასწავლო საიტზე მზა ღილაკებით გააგზავნი მოთხოვნებს და ნახავ, რას პასუხობს საიტი.</p></div></div><div className="start-step"><b>3</b><div><h3>ჩართე დაცვა და შეადარე</h3><p>იგივეს გაიმეორებ დაცულ ვერსიაზე. თუ გაიჭედე, დააჭირე „მინიშნებას“.</p></div></div></div></section>}
     <div className="home-columns">
       <div className="min-w-0">
         <section className="unit-banner"><div className="flex items-center gap-2 text-xs font-bold text-primary"><FileSearch className="size-4" />{t.unit}</div><h2 className="mt-3 text-2xl">{t.unitTitle}</h2><p className="mt-3 max-w-xl text-sm leading-7 text-muted-foreground">{t.brief}</p><p className="mb-5 mt-3 text-xs text-muted-foreground">{investigations.length} {t.duration} · {theoryIds.size} {t.theoryCount} · {investigations.length} {t.chestCount}</p><Button asChild variant="chunky"><Link to="/learn" search={{ case: next.id }}>{done ? t.revisit : casesDone > 0 ? t.resume : t.start}<ArrowRight /></Link></Button></section>
