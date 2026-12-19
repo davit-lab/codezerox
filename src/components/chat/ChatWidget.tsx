@@ -193,8 +193,12 @@ const ChatWidget = () => {
       {/* Toggle Button */}
       <button
         className={`fixed bottom-6 right-6 z-[1400] w-16 h-16 rounded-2xl bg-gradient-to-br from-primary via-primary to-primary/80 border border-primary/30 shadow-2xl shadow-primary/30 flex items-center justify-center transition-all duration-500 hover:scale-110 hover:shadow-primary/50 group ${isOpen ? "opacity-0 pointer-events-none scale-90" : "opacity-100"}`}
+        hidden={isOpen}
+        style={{ display: isOpen ? "none" : undefined }}
         onClick={() => setIsOpen(true)}
         aria-label="Support Chat"
+        aria-expanded={isOpen}
+        aria-controls="support-chat-panel"
       >
         <img src={supportChatIcon} alt="Support Chat" className="w-10 h-10 object-contain group-hover:scale-110 transition-transform" />
         <span className="absolute inset-0 rounded-2xl bg-primary/20 animate-ping" style={{ animationDuration: "2.5s" }} />
@@ -206,7 +210,14 @@ const ChatWidget = () => {
       </button>
 
       {/* Chat Panel */}
-      <div className={`fixed bottom-6 right-6 z-[1500] w-[400px] max-w-[calc(100vw-24px)] h-[620px] max-h-[calc(100vh-48px)] bg-card/95 backdrop-blur-xl border border-border/30 rounded-3xl shadow-2xl shadow-black/40 flex flex-col overflow-hidden transition-all duration-500 ${isOpen ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 translate-y-4 pointer-events-none"}`}>
+      <div
+        id="support-chat-panel"
+        role="dialog"
+        aria-label="CodeZero მხარდაჭერა"
+        hidden={!isOpen}
+        className="fixed bottom-6 right-6 z-[1500] w-[400px] max-w-[calc(100vw-48px)] h-[620px] max-h-[calc(100dvh-48px)] border border-border/30 rounded-3xl shadow-2xl shadow-black/40 flex flex-col overflow-hidden"
+        style={{ display: isOpen ? "flex" : "none", backgroundColor: "var(--bg-card)" }}
+      >
         {/* Header */}
         <div className="relative px-5 py-4 bg-gradient-to-r from-primary via-primary to-primary/80 overflow-hidden">
           <div className="absolute inset-0 opacity-10">
