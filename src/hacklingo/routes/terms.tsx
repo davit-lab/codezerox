@@ -29,7 +29,7 @@ function Terms() {
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     return glossary
-      .filter((t) => (cat === "ყველა" || t.cat === cat) && (!s || t.term.toLowerCase().includes(s) || t.ka.toLowerCase().includes(s)))
+      .filter((t) => (cat === "ყველა" || t.cat === cat) && (!s || t.term.toLowerCase().includes(s) || t.ka.toLowerCase().includes(s) || (t.expansion ?? "").toLowerCase().includes(s)))
       .sort((a, b) => a.term.localeCompare(b.term));
   }, [q, cat]);
 
@@ -77,6 +77,8 @@ function Terms() {
                 <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-black text-muted-foreground">{t.cat}</span>
               </div>
               <p className={`mt-2 text-sm leading-relaxed text-foreground/85 ${isOpen ? "" : "line-clamp-2"}`}>{t.ka}</p>
+              {isOpen && t.expansion && <p className="mt-2 text-xs font-bold text-muted-foreground">{t.expansion}</p>}
+              {isOpen && t.example && <p className="mt-2 border-l-2 border-primary pl-3 text-xs leading-relaxed text-muted-foreground">მაგალითი: {t.example}</p>}
             </button>
           );
         })}

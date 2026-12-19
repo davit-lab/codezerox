@@ -1,10 +1,12 @@
 import type { Term } from "./types";
+import { extraTerms, originalExamples, originalExpansions } from "./glossary-extra";
+import { moreTerms } from "./glossary-more";
 
 const t = (term: string, ka: string, cat: string): Term => ({ term, ka, cat });
 
-export const glossaryCats = ["ზოგადი", "ქსელი", "ვებ", "Linux", "კრიპტო", "შეტევა", "დაცვა"] as const;
+const baseCats = ["ზოგადი", "ქსელი", "ვებ", "Linux", "კრიპტო", "შეტევა", "დაცვა"];
 
-export const glossary: Term[] = [
+const baseTerms: Term[] = [
   t("Vulnerability", "სისუსტე სისტემაში ან კოდში, რომელიც შეიძლება გამოყენებულ იქნას შეტევისთვის.", "ზოგადი"),
   t("Exploit", "კოდი ან ტექნიკა, რომელიც კონკრეტულ სისუსტეს იყენებს სისტემაზე კონტროლის მისაღებად.", "შეტევა"),
   t("Payload", "ექსპლოიტის ის ნაწილი, რომელიც სამიზნეზე რეალურად სრულდება (მაგ. reverse shell).", "შეტევა"),
@@ -96,3 +98,11 @@ export const glossary: Term[] = [
   t("Bug Bounty", "პროგრამა, სადაც კომპანია სისუსტის პოვნაში ჯილდოს იხდის.", "ზოგადი"),
   t("Scope", "პენტესტის ფარგლები: რა შეიძლება და რა არ შეიძლება შემოწმდეს.", "ზოგადი"),
 ];
+
+const seen = new Set<string>();
+export const glossary: Term[] = [
+  ...baseTerms.map((item) => ({ ...item, ...(originalExamples[item.term] ? { example: originalExamples[item.term] } : {}), ...(originalExpansions[item.term] ? { expansion: originalExpansions[item.term] } : {}) })),
+  ...moreTerms,
+  ...extraTerms,
+].filter((item) => { const key = item.term.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; });
+export const glossaryCats: string[] = [...new Set([...baseCats, ...glossary.map((item) => item.cat)])];

@@ -1,4 +1,6 @@
 import type { Question } from "./types";
+import { advancedCats, advancedQuestions } from "./exercises-extra";
+import { moreCats, moreQuestions } from "./exercises-more";
 
 const c = (id: string, cat: string, q: string, options: string[], answer: number, explain: string): Question => ({
   id,
@@ -18,7 +20,7 @@ const ty = (id: string, cat: string, q: string, answer: string[], explain: strin
   explain,
 });
 
-export const exerciseCats = [
+export const exerciseCats: { id: string; title: string }[] = [
   { id: "intro", title: "შესავალი" },
   { id: "linux", title: "Linux" },
   { id: "net", title: "ქსელები" },
@@ -27,9 +29,11 @@ export const exerciseCats = [
   { id: "crypto", title: "კრიპტო" },
   { id: "privesc", title: "Privesc" },
   { id: "defense", title: "დაცვა" },
-] as const;
+  ...moreCats,
+  ...advancedCats,
+];
 
-export const questions: Question[] = [
+const baseQuestions: Question[] = [
   // intro
   c("i1", "intro", "რომელი არ შედის CIA ტრიადაში?", ["Confidentiality", "Integrity", "Authenticity", "Availability"], 2, "CIA = Confidentiality, Integrity, Availability."),
   c("i2", "intro", "DDoS შეტევა უპირველესად რომელ პრინციპს არღვევს?", ["Confidentiality", "Integrity", "Availability", "არცერთს"], 2, "სერვისი მიუწვდომელი ხდება — ეს Availability-ის დარღვევაა."),
@@ -100,3 +104,5 @@ export const questions: Question[] = [
   ty("d6", "defense", "პრინციპი, როცა მომხმარებელს მხოლოდ საჭირო უფლებები აქვს — ინგლისურად (3 სიტყვა, პატარა ასოებით)", ["least privilege", "principle of least privilege"], "Least privilege."),
   c("d7", "defense", "პენტესტის ანგარიშის რომელი ნაწილია განკუთვნილი მენეჯმენტისთვის?", ["Findings", "Executive summary", "Appendix", "Raw logs"], 1, "ერთგვერდიანი, არატექნიკური დასკვნა."),
 ];
+
+export const questions: Question[] = [...baseQuestions, ...moreQuestions, ...advancedQuestions];

@@ -37,6 +37,8 @@ export const Route = createFileRoute("/theory/$lessonId")({
 
 const catByModule: Record<string, string> = {
   intro: "intro", linux: "linux", net: "net", recon: "recon", web: "web", crypto: "crypto", privesc: "privesc", defense: "defense",
+  ad: "ad", wireless: "wireless", reverse: "reverse", osint: "osint", cloud: "cloud", dfir: "dfir",
+  "phishing-defense": "email", "log-analysis": "logs", "secure-configuration": "config", "applied-crypto": "applied-crypto",
 };
 
 function LessonPage() {
