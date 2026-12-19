@@ -32,30 +32,25 @@ serve(async (req: Request): Promise<Response> => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Find valid code
-    const { data: resetCode, error: codeError } = await supabase
-      .from("password_reset_codes")
-      .select("*")
-      .eq("email", email)
-      .eq("code", code)
-      .eq("used", false)
-      .gt("expires_at", new Date().toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .single();
-
-    if (codeError || !resetCode) {
-      return new Response(JSON.stringify({ error: "არასწორი ან ვადაგასული კოდი" }), {
+    if (typeof email !== "string" || typeof code !== "string" || typeof newPassword !== "string" || email.length > 255 || code.length > 12 || newPassword.length > 200) {
+      return new Response(JSON.stringify({ error: "Missing fields" }), {
         status: 400,
         headers: { "Content-Type": "application/json", ...corsHeaders },
       });
     }
 
-    // Mark code as used
-    await supabase
-      .from("password_reset_codes")
-      .update({ used: true })
-      .eq("id", resetCode.id);
+    // Atomically check the newest active code; wrong guesses are counted and the code is burned after 5.
+    const { data: valid, error: codeError } = await supabase.rpc("consume_password_reset_code", {
+      _email: email,
+      _code: code,
+    });
+
+    if (codeError || valid !== true) {
+      return new Response(JSON.stringify({ error: "არასწორი ან ვადაგასული კოდი" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...corsHeaders },
+      });
+    }
 
     // Find user by email
     const { data: profile } = await supabase
@@ -92,7 +87,7 @@ serve(async (req: Request): Promise<Response> => {
   } catch (error: any) {
     console.error("Error:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Internal server error" }),
+      JSON.stringify({ error: "Internal server error" }),
       { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
   }

@@ -1,26 +1,8 @@
-import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import Atmosphere from "@/components/layout/Atmosphere";
 import Header from "@/components/layout/Header";
-import { useAuth } from "@/hooks/useAuth";
-import { sendTransactionalEmail } from "@/lib/email";
 
 const PaymentCancel = () => {
-  const { user } = useAuth();
-  const emailSentRef = useRef(false);
-
-  useEffect(() => {
-    if (user?.email && !emailSentRef.current) {
-      emailSentRef.current = true;
-      sendTransactionalEmail({
-        templateName: 'payment-cancelled',
-        recipientEmail: user.email,
-        idempotencyKey: `payment-cancel-${user.id}-${Date.now()}`,
-      }).catch((error) => {
-        console.error('Failed to send payment cancelled email:', error);
-      });
-    }
-  }, [user]);
   return (
     <>
       <Atmosphere />

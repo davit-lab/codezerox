@@ -7,7 +7,6 @@ import { useCreatePurchase } from "@/hooks/usePurchases";
 import { usePurchaseCredits } from "@/hooks/useCredits";
 import { useCart } from "@/hooks/useCart";
 import { useBankPayment } from "@/hooks/useBankPayment";
-import { sendTransactionalEmail } from "@/lib/email";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
@@ -168,24 +167,6 @@ const PaymentSuccess = () => {
         else if (hasCredits) description = `${creditAmount} კრედიტი დაემატა თქვენს ანგარიშზე`;
         
         toast.success(message, { description, duration: 8000, icon: "✅" });
-
-        // Send purchase confirmation email
-        if (user?.email) {
-          const firstBookTitle = pendingPurchase?.bookTitles?.[0] || '';
-          try {
-            await sendTransactionalEmail({
-              templateName: 'purchase-confirmation',
-              recipientEmail: user.email,
-              idempotencyKey: `purchase-confirm-${bookIdsToProcess[0] || creditPackageId || Date.now()}`,
-              templateData: {
-                bookTitle: firstBookTitle,
-                creditsAmount: creditAmount,
-              },
-            });
-          } catch (emailError) {
-            console.error('Failed to send purchase confirmation email:', emailError);
-          }
-        }
       } catch (err: any) {
         if (err.message?.includes("duplicate")) {
           if (bookIdsToProcess.length > 0) setPurchasedBookId(bookIdsToProcess[0]);

@@ -3706,6 +3706,7 @@ export type Database = {
       }
       password_reset_codes: {
         Row: {
+          attempts: number
           code: string
           created_at: string
           email: string
@@ -3715,6 +3716,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attempts?: number
           code: string
           created_at?: string
           email: string
@@ -3723,6 +3725,7 @@ export type Database = {
           used?: boolean | null
         }
         Update: {
+          attempts?: number
           code?: string
           created_at?: string
           email?: string
@@ -4962,6 +4965,10 @@ export type Database = {
       confirm_marketplace_sale: {
         Args: { sale_id: string }
         Returns: undefined
+      }
+      consume_password_reset_code: {
+        Args: { _code: string; _email: string }
+        Returns: boolean
       }
       cyberrange_has_access: {
         Args: { _challenge_id: string; _user_id: string }

@@ -229,6 +229,27 @@ serve(async (req) => {
           });
         }
       }
+
+      // Purchase confirmation is sent from here, after a verified payment (best-effort).
+      try {
+        const items = txn.items as any[];
+        const book = items.find((i: any) => i?.type === "book" && !i.recipient_id);
+        const credits = items.filter((i: any) => i?.type === "credit_package").reduce((s: number, i: any) => s + (Number(i.credits) || 0), 0);
+        if (book || credits > 0) {
+          const { data: buyer } = await admin.auth.admin.getUserById(txn.user_id);
+          const email = buyer?.user?.email;
+          if (email) {
+            await admin.functions.invoke('send-transactional-email', {
+              body: {
+                templateName: 'purchase-confirmation',
+                recipientEmail: email,
+                idempotencyKey: `purchase-confirm-${transactionId}`,
+                templateData: { bookTitle: book?.name || '', creditsAmount: credits },
+              },
+            });
+          }
+        }
+      } catch (e) { console.warn("purchase email send failed", e); }
     }
 
     return new Response("OK", { status: 200, headers: corsHeaders });

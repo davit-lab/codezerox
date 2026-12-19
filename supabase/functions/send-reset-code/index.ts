@@ -43,6 +43,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const code = (100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)).toString();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
+    // Only the newest code may be used: retire any earlier ones for this address
+    await supabase.from("password_reset_codes").update({ used: true }).eq("email", email).eq("used", false);
+
     // Store code
     await supabase.from("password_reset_codes").insert({
       email,

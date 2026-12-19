@@ -5,6 +5,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const MAX_UNACTIVATED_CHILDREN = 3;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -39,7 +41,36 @@ Deno.serve(async (req) => {
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
+    // Child accounts and banned accounts may not manage child accounts.
+    const { data: callerRoles } = await adminClient.from("user_roles").select("role").eq("user_id", parent.id);
+    const roleNames = (callerRoles || []).map((r: any) => r.role);
+    const callerIsAdmin = roleNames.includes("admin");
+    const { data: callerProfile } = await adminClient.from("profiles").select("is_banned").eq("user_id", parent.id).maybeSingle();
+    if (roleNames.includes("child") || parent.user_metadata?.is_child === true || callerProfile?.is_banned === true || !parent.email_confirmed_at) {
+      return new Response(JSON.stringify({ error: "ამ ანგარიშს ბავშვის ანგარიშების მართვა არ შეუძლია" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     if (action === "create") {
+      // Limit how many not-yet-activated child accounts one parent can hold.
+      if (!callerIsAdmin) {
+        const { data: mine } = await adminClient.from("parent_children").select("child_id").eq("parent_id", parent.id);
+        const ids = (mine || []).map((c: any) => c.child_id);
+        let active = 0;
+        if (ids.length > 0) {
+          const { data: subs } = await adminClient.from("kids_subscriptions").select("child_id")
+            .in("child_id", ids).eq("status", "active").gt("expires_at", new Date().toISOString());
+          active = new Set((subs || []).map((s: any) => s.child_id)).size;
+        }
+        if (ids.length - active >= MAX_UNACTIVATED_CHILDREN) {
+          return new Response(JSON.stringify({ error: "ჯერ გაააქტიურეთ არსებული ბავშვის ანგარიშები, შემდეგ დაამატეთ ახალი" }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      }
       // Validate inputs
       if (!username || username.length < 3 || username.length > 20) {
         return new Response(JSON.stringify({ error: "მომხმარებლის სახელი 3-20 სიმბოლო უნდა იყოს" }), {
@@ -194,7 +225,7 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: e.message }), {
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

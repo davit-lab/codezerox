@@ -78,6 +78,13 @@
       "when": 1796883141538,
       "tag": "0010_separate_reader_position_and_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797703098633,
+      "tag": "0011_harden_xp_reset_codes_vacancy_tier",
+      "breakpoints": true
     }
   ]
 }

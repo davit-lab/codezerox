@@ -47,25 +47,44 @@ serve(async (req) => {
       });
     }
 
-    // Determine recipient user:
-    // 1. Prefer link.intended_user_id (set at link creation, server-side)
-    // 2. Fallback to the authenticated caller's auth.uid()
+    // Recipient is the user the admin attached to the link. A link without a recipient
+    // can only be confirmed by a signed-in admin, who names the buyer in user_id.
     let userId: string | null = link.intended_user_id ?? null;
     if (!userId) {
       const authHeader = req.headers.get("Authorization") ?? "";
+      let callerId: string | null = null;
       if (authHeader.startsWith("Bearer ")) {
         const user = createClient(supabaseUrl, anon, {
           global: { headers: { Authorization: authHeader } },
         });
         const { data: { user: authUser } } = await user.auth.getUser();
-        userId = authUser?.id ?? null;
+        callerId = authUser?.id ?? null;
       }
-    }
-
-    if (!userId) {
-      return new Response(JSON.stringify({ error: "no recipient user — sign in or set intended_user_id" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      if (!callerId) {
+        return new Response(JSON.stringify({ error: "unauthorized" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: adminRole } = await admin.from("user_roles").select("role")
+        .eq("user_id", callerId).eq("role", "admin").maybeSingle();
+      if (!adminRole) {
+        return new Response(JSON.stringify({ error: "forbidden" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const target = url.searchParams.get("user_id") ?? "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target)) {
+        return new Response(JSON.stringify({ error: "user_id required" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { data: targetProfile } = await admin.from("profiles").select("user_id").eq("user_id", target).maybeSingle();
+      if (!targetProfile) {
+        return new Response(JSON.stringify({ error: "user not found" }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      userId = target;
     }
 
     // Grant access
@@ -95,6 +114,6 @@ serve(async (req) => {
     });
   } catch (e) {
     console.error(e);
-    return new Response(JSON.stringify({ error: String(e) }), { status: 500, headers: corsHeaders });
+    return new Response(JSON.stringify({ error: "Internal server error" }), { status: 500, headers: corsHeaders });
   }
 });

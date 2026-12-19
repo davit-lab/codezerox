@@ -102,7 +102,8 @@ Deno.serve(async (req) => {
           return new Response(JSON.stringify({ error: 'Recipient must be a registered user' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
         }
       }
-      if (!isAdmin && recipientEmail && recipientEmail.toLowerCase() !== (caller.email || '').toLowerCase()) {
+      // Account emails are not proven to belong to the caller, so only admins (and server code) may send.
+      if (!isAdmin) {
         return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
       }
     }

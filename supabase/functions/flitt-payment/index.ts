@@ -85,7 +85,7 @@ async function priceItems(admin: any, userId: string, raw: any[]): Promise<any[]
     } else if (PRICING_KEYS[t]) {
       const key = String(i.pricing_key || "");
       if (!PRICING_KEYS[t].includes(key)) throw new Error("Unknown package");
-      out.push({ type: t, name: String(i.name || key).slice(0, 200), package_id: i.package_id, pricing_key: key, price: await cfg(key) });
+      out.push({ type: t, name: String(i.name || key).slice(0, 200), package_id: key, pricing_key: key, price: await cfg(key) });
     } else {
       throw new Error("Unsupported item");
     }
