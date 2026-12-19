@@ -14,7 +14,7 @@ export interface WebRoom {
   site?: SiteSpec;
 }
 export const webLabCopy = {
-  title: 'ვებ-საიტების უსაფრთხოება', subtitle: 'ათი სასწავლო საიტი, რომლებიც შეგიძლია უშიშრად გატეხო.',
+  title: 'ვებ-საიტების უსაფრთხოება', subtitle: 'სასწავლო საიტები, რომლებიც შეგიძლია უშიშრად გატეხო.',
   scope: 'მოქმედი სასწავლო ვებ-აპები შენს ბრაუზერში: SQL სრულდება SQLite-ში, ხოლო XSS — იზოლირებულ გვერდში. ეს არ არის ცალკე სერვერი ან ვირტუალური მანქანა; ქსელური მოთხოვნების ჟურნალი შიდა სასწავლო ტრანსპორტს ასახავს. გამოიყენე მხოლოდ გამოგონილი მონაცემები.',
   legacy: 'ტერმინალური სავარჯიშოები', steps: ['შეისწავლე მოთხოვნა', 'მოიპოვე და წარადგინე ფლაგი', 'შეამოწმე დაცვა', 'ახსენი მიზეზი'],
   taskDetails: ['შეასრულე ჩვეულებრივი მოქმედება საიტზე და შეამოწმე მისი მოთხოვნა ჟურნალში.', 'ფლაგი ჩაითვლება მხოლოდ ამ სესიაში შეტევის წარმატებით შესრულების შემდეგ.', 'ჯერ გამოიყენე მოწყვლადობა, შემდეგ იგივე მოთხოვნა გაიმეორე დაცულ რეჟიმში.', 'უპასუხე ქვემოთ მოცემულ შემაჯამებელ კითხვას.'],
@@ -89,7 +89,8 @@ const coreRooms: WebRoom[] = [
     fixedSource: 'const path = normalize("/srv/public/" + filename);\nif (!path.startsWith("/srv/public/")) return response(403);\nreturn files[path] ? response(200, files[path]) : response(404);',
   },
 ];
-export const webRooms: WebRoom[] = [...coreRooms, ...moreRooms];
+// A site appears only once its lesson is written; unfinished entries stay out of the list.
+export const webRooms: WebRoom[] = [...coreRooms, ...moreRooms.filter(room => room.chapters.length === 4 && room.hints.length === 3)];
 export const getWebRoom = (id: string) => webRooms.find(room => room.id === id);
 export const targetFixtures = {
   users: [ { id: 7, username: 'nino', password: 'training123', role: 'customer' }, { id: 1, username: 'admin', password: 'lab-only-6Qp4W', role: 'admin' } ],

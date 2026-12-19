@@ -10,9 +10,10 @@ import { createBankDatabase, executeWebRequest, newWebSession } from '@/hackling
 let SQL: SqlJsStatic;
 beforeAll(async () => { SQL = await initSqlJs(); });
 describe('Complete investigation curriculum', () => {
-  it('has twelve unique working cases and resolves every linked lesson', () => {
-    expect(investigations).toHaveLength(12);
-    expect(new Set(investigations.map(item => item.id)).size).toBe(12);
+  it('has unique working cases, each with its own presets, and resolves every linked lesson', () => {
+    expect(investigations.length).toBeGreaterThanOrEqual(12);
+    expect(investigations.slice(0, 2).map(item => item.id)).toEqual(['order-investigation', 'bank-login-investigation']);
+    expect(new Set(investigations.map(item => item.id)).size).toBe(investigations.length);
     expect(new Set(allLessons.map(item => item.lesson.id)).size).toBe(allLessons.length);
     for (const item of investigations) {
       const guide = getInvestigationGuide(item.id);

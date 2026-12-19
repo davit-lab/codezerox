@@ -402,9 +402,9 @@ body {
   font-weight: 500;
   background-color: var(--background);
   background-image:
-    radial-gradient(900px 520px at 8% -8%, color-mix(in oklab, var(--primary) 24%, transparent), transparent 62%),
+    radial-gradient(900px 520px at 8% -8%, color-mix(in oklab, var(--primary) 15%, transparent), transparent 62%),
     radial-gradient(760px 520px at 104% 6%, color-mix(in oklab, var(--gold) 9%, transparent), transparent 60%),
-    radial-gradient(900px 700px at 60% 118%, color-mix(in oklab, var(--primary) 13%, transparent), transparent 62%);
+    radial-gradient(900px 700px at 60% 118%, color-mix(in oklab, var(--primary) 8%, transparent), transparent 62%);
   background-attachment: fixed;
 }
 h1, h2, h3 { font-weight: 800; letter-spacing: -0.005em; line-height: 1.3; }

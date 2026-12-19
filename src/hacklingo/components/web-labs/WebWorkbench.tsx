@@ -1,5 +1,5 @@
 import { Link } from '@/hacklingo/router';
-import { ArrowLeft, Check, Flag, Lightbulb, Lock, RotateCcw, ShieldCheck, ShieldOff } from 'lucide-react';
+import { ArrowLeft, Check, Flag, Lightbulb, RotateCcw, ShieldCheck, ShieldOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Database } from 'sql.js';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { webLabCopy, type WebRoom } from '@/hacklingo/data/web-rooms';
 import { solveTask, useProgress } from '@/hacklingo/lib/progress';
 import { createBankDatabase, executeWebRequest, isDefenseProof, newWebSession, type LabRequest, type LabResponse, type WebSession } from '@/hacklingo/lib/webLabEngine';
 import { TargetSite } from './TargetSites';
+import { statusMeaning } from '@/hacklingo/lib/coach';
 
 interface LogEntry { id: number; req: LabRequest; res: LabResponse; secure: boolean; at: string }
 const tasks = [
@@ -129,8 +130,8 @@ export function WebWorkbench({ room }: { room: WebRoom }) {
                 </div>
               </div>
             ))}
-            <button type="button" onClick={() => setHintLevel((n) => Math.min(n + 1, room.hints.length))} className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-muted-foreground hover:text-warning">{hintLevel ? <Lightbulb className="h-4 w-4 text-warning" /> : <Lock className="h-4 w-4" />} {C.hints} {hintLevel}/{room.hints.length}</button>
-            {room.hints.slice(0, hintLevel).map((h, i) => <p key={i} className="rounded-lg bg-warning/10 p-2 font-mono text-xs text-warning">{h}</p>)}
+            <button type="button" onClick={() => setHintLevel((n) => Math.min(n + 1, room.hints.length))} className="btn3d !px-4 !py-2"><Lightbulb className="text-warning" />{hintLevel === 0 ? 'გაიჭედე? ნახე მინიშნება' : hintLevel < room.hints.length ? 'კიდევ ერთი მინიშნება' : 'ყველა მინიშნება ნაჩვენებია'} · {hintLevel}/{room.hints.length}</button>
+            {hintLevel > 0 && <div className="hint-list" aria-live="polite">{room.hints.slice(0, hintLevel).map((h, i) => <p key={i} className="hint-item"><b>{i + 1}.</b><span>{h}</span></p>)}</div>}
             {done === tasks.length && <div className="card3d anim-pop border-success p-5 text-center"><div className="text-2xl font-black text-success">{C.complete} 🎉</div><Link to="/web" className="btn3d btn-green mt-3">{C.back}</Link></div>}
           </div>
         </div>
@@ -158,6 +159,7 @@ export function WebWorkbench({ room }: { room: WebRoom }) {
                 <textarea aria-label={C.body} className={`${field} h-24`} value={editor.body} onChange={(e) => setEditor((s) => ({ ...s, body: e.target.value }))} spellCheck={false} />
                 {editorError && <p role="alert" className="text-sm text-destructive">{editorError}</p>}
                 <button type="button" className="btn3d btn-primary" onClick={sendEditor}>{C.send}</button>
+                {editorRes && <p className="status-note">{statusMeaning(editorRes.status)}</p>}
                 {editorRes && <pre className="term-scroll max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-terminal p-3 font-mono text-xs text-terminal-foreground">{editorRes.status}{'\n'}{JSON.stringify(editorRes.data, null, 2)}</pre>}
               </div>
               <div className="flex items-center justify-between"><h3 className="text-sm font-black uppercase text-muted-foreground">{C.tabs[1]}</h3>{log.length > 0 && <button type="button" className="text-xs font-black uppercase text-primary underline" onClick={() => setLog([])}>{C.labels.clear}</button>}</div>

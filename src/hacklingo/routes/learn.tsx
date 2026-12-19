@@ -8,6 +8,7 @@ import { getInvestigation, investigations } from '@/hacklingo/data/investigation
 import { getInvestigationGuide, type RequestPreset } from '@/hacklingo/data/investigation-guides';
 import { findLesson } from '@/hacklingo/data/theory';
 import { collectEvidence, emptyEvidence, investigationReady, reportCorrect } from '@/hacklingo/lib/academyEngine';
+import { investigationCoach, statusMeaning } from '@/hacklingo/lib/coach';
 import { createBankDatabase, executeWebRequest, newWebSession, type LabResponse, type WebSession } from '@/hacklingo/lib/webLabEngine';
 import { finishInvestigation, useProgress } from '@/hacklingo/lib/progress';
 import { useAccess } from '@/hacklingo/lib/access';
@@ -17,7 +18,7 @@ export const Route = createFileRoute('/learn')({
   validateSearch: (search: Record<string, unknown>): { case?: string } => (typeof search['case'] === 'string' ? { case: search['case'] } : {}),
   head: () => ({ meta: [
     { title: 'გამოძიებები — ჰაკლინგო' },
-    { name: 'description', content: 'ოცი კიბერგამოძიება: შეაგროვე მტკიცებულება, გადაამოწმე დაცვა და მოამზადე ანგარიში.' },
+    { name: 'description', content: 'კიბერგამოძიებები: შეაგროვე მტკიცებულება, გადაამოწმე დაცვა და მოამზადე ანგარიში.' },
     { property: 'og:title', content: 'კიბერგამოძიებები — ჰაკლინგო' },
     { property: 'og:description', content: 'სიღრმისეული ქართული გაკვეთილები, ლოკალური ექსპერიმენტები და ცოდნის შემოწმება.' },
     { property: 'og:type', content: 'article' }, { name: 'twitter:card', content: 'summary_large_image' },
@@ -50,7 +51,8 @@ function Investigation({ caseId }: { caseId: string }) {
   const [evidence, setEvidence] = useState(emptyEvidence);
   const [response, setResponse] = useState<LabResponse | null>(null);
   const [journal, setJournal] = useState<{ method: string; path: string; status: number; secure: boolean }[]>([]);
-  const [hint, setHint] = useState(false);
+  const [hintLevel, setHintLevel] = useState(0);
+  const access = useAccess();
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [finished, setFinished] = useState(false);
@@ -96,7 +98,7 @@ function Investigation({ caseId }: { caseId: string }) {
   }
   function reset() {
     session.current = newWebSession();
-    setResponse(null); setJournal([]); setEvidence(emptyEvidence()); setSecure(false); usePreset(guide.baseline); setUnlocked(2); setStep(2); setError('');
+    setResponse(null); setJournal([]); setEvidence(emptyEvidence()); setSecure(false); usePreset(guide.baseline); setUnlocked(2); setStep(2); setError(''); setHintLevel(0);
   }
   function advance() {
     if (!canContinue) { setError(ui.missing); return; }
@@ -113,6 +115,8 @@ function Investigation({ caseId }: { caseId: string }) {
   }
   const checks: [string, boolean][] = [[lesson.evidence.own, evidence.own], [lesson.evidence.foreign, evidence.foreignSignature !== null], ...(step >= 3 ? [[lesson.evidence.blocked, evidence.blocked], [lesson.evidence.legitimate, evidence.legitimate]] as [string, boolean][] : [])];
   const presets = step >= 3 ? [guide.attack, guide.legitimate] : [guide.baseline, guide.attack];
+  const hints = lesson.hints?.length ? lesson.hints : [lesson.hint];
+  const coach = investigationCoach(step, evidence, secure, { baseline: guide.baseline.label, attack: guide.attack.label, legitimate: guide.legitimate.label, secure: lesson.secureLabel, send: ui.send });
 
   return (
     <div className="investigation-page">
@@ -140,10 +144,11 @@ function Investigation({ caseId }: { caseId: string }) {
             <h2 className="mt-3 text-2xl">{current.title}</h2>
             <p className="mt-4 text-base leading-8 text-muted-foreground">{current.text}</p>
             <div className="objective-band mt-6"><FileSearch className="mt-1 size-5 shrink-0 text-primary" /><div><h3 className="text-sm">{ui.objective}</h3><p className="mt-1 text-sm leading-7 text-muted-foreground">{current.goal}</p></div></div>
-            {step === 0 && <div className="mt-8"><h3 className="text-sm">{ui.theory}</h3><p className="mt-1 text-xs leading-6 text-muted-foreground">{ui.theoryText}</p><div className="mt-4 grid gap-3">{guide.theoryIds.map(id => { const found = findLesson(id); if (!found) return null; const read = p.lessons.includes(id); return <Link key={id} to="/theory/$lessonId" params={{ lessonId: id }} className="card3d flex items-center gap-3 p-4"><span className={`evidence-check ${read ? 'evidence-done' : ''}`}>{read ? <Check className="size-3" /> : <BookOpen className="size-3" />}</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{found.lesson.title}</span><span className="block text-xs text-muted-foreground">{found.module.title} · {found.lesson.minutes} წთ</span></span><ArrowRight className="size-4 shrink-0 text-primary" /></Link>; })}</div></div>}
+            {step === 0 && <div className="mt-8"><h3 className="text-sm">{ui.theory}</h3><p className="mt-1 text-xs leading-6 text-muted-foreground">{ui.theoryText}</p><div className="mt-4 grid gap-3">{guide.theoryIds.map(id => { const found = findLesson(id); if (!found) return null; const read = p.lessons.includes(id); if (!access.canOpen('theory', id)) return <Link key={id} to="/pro" className="card3d flex items-center gap-3 p-4 opacity-75" aria-label={`${found.lesson.title} — Pro`}><span className="evidence-check"><BookOpen className="size-3" /></span><span className="min-w-0 flex-1 text-sm font-bold">{found.lesson.title}</span><ProChip /></Link>; return <Link key={id} to="/theory/$lessonId" params={{ lessonId: id }} className="card3d flex items-center gap-3 p-4"><span className={`evidence-check ${read ? 'evidence-done' : ''}`}>{read ? <Check className="size-3" /> : <BookOpen className="size-3" />}</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{found.lesson.title}</span><span className="block text-xs text-muted-foreground">{found.module.title} · {found.lesson.minutes} წთ</span></span><ArrowRight className="size-4 shrink-0 text-primary" /></Link>; })}</div></div>}
             {step === 1 && <div className="mt-8 space-y-5"><h3 className="text-xl">{lesson.lesson.heading}</h3>{lesson.lesson.paragraphs.map(t => <p key={t} className="text-sm leading-7 text-muted-foreground">{t}</p>)}<h3 className="text-sm">{ui.vulnerableCode}</h3><pre className="code-panel">{lesson.lesson.vulnerable}</pre></div>}
             {step === 3 && <div className="mt-6"><h3 className="mb-3 text-sm">{ui.code}</h3><pre className="code-panel">{lesson.lesson.fixed}</pre><p className="mt-3 text-xs leading-6 text-muted-foreground">{lesson.lesson.note}</p></div>}
-            {step >= 2 && <div className="mt-6"><h3 className="mb-3 text-sm">{ui.evidence}</h3>{checks.map(([label, done]) => <div key={label} className="mb-3 flex items-center gap-3 text-xs leading-5"><span className={`evidence-check ${done ? 'evidence-done' : ''}`}>{done ? <Check className="size-3" /> : null}</span><span className={done ? 'text-foreground' : 'text-muted-foreground'}>{label}</span></div>)}<Button variant="ghost" size="sm" onClick={() => setHint(h => !h)} aria-expanded={hint}><Lightbulb />{ui.hint}</Button>{hint && <p className="mt-2 text-sm leading-7 text-warning">{lesson.hint}</p>}{step === 3 && <p className="mt-2 text-xs leading-6 text-muted-foreground">{ui.replay}</p>}</div>}
+            {step >= 2 && <div className="mt-6"><h3 className="mb-3 text-sm">{ui.evidence}</h3>{checks.map(([label, done]) => <div key={label} className="mb-3 flex items-center gap-3 text-xs leading-5"><span className={`evidence-check ${done ? 'evidence-done' : ''}`}>{done ? <Check className="size-3" /> : null}</span><span className={done ? 'text-foreground' : 'text-muted-foreground'}>{label}</span></div>)}<Button variant="outline" size="sm" disabled={hintLevel >= hints.length} onClick={() => setHintLevel(n => Math.min(n + 1, hints.length))}><Lightbulb />{hintLevel === 0 ? 'გაიჭედე? ნახე მინიშნება' : hintLevel < hints.length ? 'კიდევ ერთი მინიშნება' : 'ყველა მინიშნება ნაჩვენებია'} · {hintLevel}/{hints.length}</Button>{hintLevel > 0 && <div className="hint-list" aria-live="polite">{hints.slice(0, hintLevel).map((text, i) => <p key={i} className="hint-item"><b>{i + 1}.</b><span>{text}</span></p>)}</div>}{step === 3 && <p className="mt-2 text-xs leading-6 text-muted-foreground">{ui.replay}</p>}</div>}
+            {(step === 2 || step === 3) && <div className="coach"><h3><Lightbulb className="size-4" />რა გავაკეთო ახლა?</h3><ol>{coach.map((item, i) => <li key={item.text} className={item.done ? 'coach-done' : i === coach.findIndex(x => !x.done) ? 'coach-now' : ''}>{item.text}</li>)}</ol></div>}
             {step === 4 && <div className="mt-8 space-y-6">{lesson.report.map(q => <fieldset key={q.id}><legend className="mb-3 text-sm font-bold">{q.label}</legend><div className="space-y-2">{q.options.map(o => <label key={o.id} className={`report-option ${answers[q.id] === o.id ? 'report-option-selected' : ''}`}><input type="radio" name={q.id} value={o.id} checked={answers[q.id] === o.id} onChange={() => { setAnswers(a => ({ ...a, [q.id]: o.id })); setError(''); }} /><span>{o.text}</span></label>)}</div></fieldset>)}</div>}
             {error && <p role="alert" className="mt-5 text-sm leading-6 text-destructive">{error}</p>}
             <div className="mt-8 flex flex-wrap justify-between gap-3 border-t border-border pt-6"><Button variant="ghost" disabled={step === 0} onClick={() => { setStep(s => s - 1); setError(''); }}><ArrowLeft />{ui.previous}</Button><Button variant="chunky" onClick={step === 4 ? submit : advance}>{step === 4 ? ui.finish : ui.continue}<ArrowRight /></Button></div>
@@ -163,7 +168,7 @@ function Investigation({ caseId }: { caseId: string }) {
                   <div className="flex flex-wrap items-center justify-between gap-3"><label className="flex cursor-pointer items-center gap-2 text-xs"><input type="checkbox" checked={secure} onChange={e => setSecure(e.target.checked)} />{lesson.secureLabel}</label><Button type="submit" variant="target" disabled={dbState === 'loading'}><Send />{ui.send}</Button></div>
                 </form>
               </div>
-              <div className="border-t border-border p-5"><div className="flex items-center justify-between gap-2"><h3 className="text-xs">{ui.response}</h3>{response && <span className={response.status < 300 ? 'text-success' : 'text-warning'}>{response.status}</span>}</div>{response ? <pre className="response-json mt-3">{JSON.stringify(response.data, null, 2)}</pre> : <p className="mt-3 text-xs text-muted-foreground">{ui.noResponse}</p>}</div>
+              <div className="border-t border-border p-5"><div className="flex items-center justify-between gap-2"><h3 className="text-xs">{ui.response}</h3>{response && <span className={response.status < 300 ? 'text-success' : 'text-warning'}>{response.status}</span>}</div>{response && <p className="status-note">{statusMeaning(response.status)}</p>}{response ? <pre className="response-json mt-3">{JSON.stringify(response.data, null, 2)}</pre> : <p className="mt-3 text-xs text-muted-foreground">{ui.noResponse}</p>}</div>
             </div>
             <div className="mt-5"><h3 className="mb-3 text-xs text-muted-foreground">{ui.journal}</h3>{journal.map((r, i) => <div key={i} className="request-row"><span className="truncate font-mono">{r.method} {r.path}</span><span>{r.secure ? ui.fixed : ui.vulnerable}</span><strong className={r.status < 300 ? 'text-success' : 'text-warning'}>{r.status}</strong></div>)}<Button variant="ghost" size="sm" className="mt-2" onClick={reset}><RotateCcw />{ui.reset}</Button></div>
           </section>}

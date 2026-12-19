@@ -1,6 +1,8 @@
 import type { WebRoom } from './web-rooms';
 import { b } from './types';
 
+const shared = [b.info('ყველა ანგარიში, კოდი და მისამართი აქ გამოგონილია. რასაც ამ ოთახში ცდი, სხვის საიტზე ნებართვის გარეშე არ გაიმეორო.')];
+
 /** Second set of practice sites. Their pages are drawn from `site`; requests are answered by lib/webLabEngineMore.ts. */
 export const moreRooms: WebRoom[] = [
   {
