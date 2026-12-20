@@ -29,7 +29,8 @@ serve(async (req) => {
     }
 
     const { chapterId, courseId } = await req.json();
-    if (!chapterId || !courseId) {
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (typeof chapterId !== "string" || typeof courseId !== "string" || !uuidRe.test(chapterId) || !uuidRe.test(courseId)) {
       return new Response(JSON.stringify({ error: "Missing chapterId or courseId" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -153,10 +154,27 @@ ${chapter.description ? `თავის აღწერა: ${chapter.descripti
     }
 
     // Save content
-    await supabaseAdmin
+    // Write only into this course's chapter, and only while it is still empty,
+    // so a request can never replace text that already exists.
+    const { data: saved } = await supabaseAdmin
       .from("course_chapters")
       .update({ content })
-      .eq("id", chapterId);
+      .eq("id", chapterId)
+      .eq("course_id", courseId)
+      .or("content.is.null,content.eq.")
+      .select("id");
+
+    if (!saved || saved.length === 0) {
+      const { data: current } = await supabaseAdmin
+        .from("course_chapters")
+        .select("content")
+        .eq("id", chapterId)
+        .eq("course_id", courseId)
+        .maybeSingle();
+      return new Response(JSON.stringify({ content: current?.content ?? content, fromCache: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Update limit
     await supabaseAdmin

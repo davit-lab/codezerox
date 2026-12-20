@@ -5160,6 +5160,10 @@ export type Database = {
         Returns: undefined
       }
       increment_promo_usage: { Args: { _code: string }; Returns: undefined }
+      increment_snippet_views: {
+        Args: { _snippet_id: string }
+        Returns: undefined
+      }
       initiate_call: {
         Args: {
           _call_type?: Database["public"]["Enums"]["call_type"]

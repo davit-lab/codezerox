@@ -20,7 +20,8 @@ Deno.serve(async (req) => {
     if (!user) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     const { challengeId, answers } = await req.json();
-    if (!challengeId || !answers || typeof answers !== "object") {
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (typeof challengeId !== "string" || !uuidRe.test(challengeId) || !answers || typeof answers !== "object" || Array.isArray(answers)) {
       return new Response(JSON.stringify({ error: "bad_request" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
@@ -31,6 +32,15 @@ Deno.serve(async (req) => {
       .eq("id", challengeId).maybeSingle();
     if (!challenge || challenge.status !== "published" || challenge.engine !== "quiz") {
       return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // Paid challenges: only users who own the challenge (or it is free) may submit
+    const { data: hasAccess, error: accessError } = await admin.rpc("cyberrange_has_access", {
+      _user_id: user.id,
+      _challenge_id: challengeId,
+    });
+    if (accessError || hasAccess !== true) {
+      return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const { data: questions } = await admin.from("cyberrange_quiz_questions")
@@ -125,6 +135,6 @@ Deno.serve(async (req) => {
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     console.error("submit-quiz error", e);
-    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ error: "server_error" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 });

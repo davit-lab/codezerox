@@ -113,6 +113,13 @@
       "when": 1797704089291,
       "tag": "0015_hacklingo_subscription_policy_initplan",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797810312667,
+      "tag": "0016_harden_selected_security_findings",
+      "breakpoints": true
     }
   ]
 }

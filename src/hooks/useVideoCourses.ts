@@ -496,7 +496,9 @@ export const uploadVideoFile = async (
   return { path };
 };
 
-// Generate a short-lived signed URL for video playback (30 minutes)
+// Video links last one minute. Each renewal re-checks enrolment on the server,
+// so the player asks for a new link (refetch) when the old one stops working.
+export const VIDEO_LINK_SECONDS = 60;
 export const useVideoSignedUrl = (storagePath: string | null | undefined) => {
   return useQuery({
     queryKey: ['video-signed-url', storagePath],
@@ -504,12 +506,15 @@ export const useVideoSignedUrl = (storagePath: string | null | undefined) => {
       if (!storagePath) return null;
       const { data, error } = await supabase.storage
         .from('videos')
-        .createSignedUrl(storagePath, 300); // 5 minutes
+        .createSignedUrl(storagePath, VIDEO_LINK_SECONDS);
       if (error) throw error;
       return data.signedUrl;
     },
     enabled: !!storagePath,
-    staleTime: 25 * 60 * 1000, // re-fetch before the 30-minute link expires
-    gcTime: 2 * 60 * 60 * 1000,
+    staleTime: Infinity, // renewed by the player, never silently (a new link restarts the video)
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
   });
 };

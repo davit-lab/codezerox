@@ -33,7 +33,7 @@ async function checkMissingUsers() {
   // List all profiles
   console.log('\n=== All Profiles ===');
   profiles?.forEach((p, i) => {
-    console.log(`${i + 1}. ${p.full_name || 'N/A'} (${p.email ? p.email.replace(/^(.).*(@.*)$/, '$1***$2') : 'N/A'}) - ID: ${p.user_id}`);
+    console.log(`${i + 1}. (${p.email ? p.email.replace(/^(.).*(@.*)$/, '$1***$2') : 'N/A'}) - ID: ${p.user_id}`);
   });
   
   console.log('\n=== Missing User Detection ===');
@@ -59,7 +59,7 @@ async function checkMissingUsers() {
   if (!afterError && profilesAfter) {
     console.log('\n=== Latest Profiles (after sync) ===');
     profilesAfter.forEach((p, i) => {
-      console.log(`${i + 1}. ${p.full_name || 'N/A'} (${p.email}) - ${new Date(p.created_at).toLocaleDateString()}`);
+      console.log(`${i + 1}. (${p.email ? p.email.replace(/^(.).*(@.*)$/, '$1***$2') : 'N/A'}) - ${new Date(p.created_at).toLocaleDateString()}`);
     });
   }
 }

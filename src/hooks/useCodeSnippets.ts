@@ -97,10 +97,8 @@ export const useCodeSnippets = () => {
       if (error) throw error;
 
       if (data && opts.countView) {
-        await supabase
-          .from('code_snippets')
-          .update({ views: (data.views || 0) + 1 })
-          .eq('id', id);
+        // The counter is written by the server only; the owner's own visits are not counted.
+        await (supabase as any).rpc('increment_snippet_views', { _snippet_id: id });
       }
       return data as unknown as SnippetRow | null;
     } catch {

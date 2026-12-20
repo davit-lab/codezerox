@@ -169,7 +169,19 @@ const VideoPlayer = () => {
   const currentLecture = allLectures.find(l => l.id === lectureId);
   const isEnrolled = !!enrollment;
 
-  const { data: signedUrl } = useVideoSignedUrl(currentLecture?.video_storage_path);
+  const { data: signedUrl, refetch: renewVideoLink } = useVideoSignedUrl(currentLecture?.video_storage_path);
+  // Position to return to after the one-minute video link is renewed
+  const resumeAtRef = useRef<number | null>(null);
+  const lastRenewRef = useRef(0);
+  useEffect(() => { resumeAtRef.current = null; lastRenewRef.current = 0; }, [lectureId]);
+  const handleVideoError = () => {
+    const video = videoRef.current;
+    if (!video || !currentLecture?.video_storage_path) return;
+    if (Date.now() - lastRenewRef.current < 5000) return; // access was refused: do not loop
+    lastRenewRef.current = Date.now();
+    resumeAtRef.current = video.currentTime;
+    renewVideoLink();
+  };
 
   // Resolve the actual src: signed URL for storage uploads, direct URL for external links
   const videoSrc = currentLecture?.video_storage_path ? signedUrl ?? null : (currentLecture?.video_url ?? null);
@@ -198,6 +210,7 @@ const VideoPlayer = () => {
     const video = videoRef.current;
     if (!video || !savedProgress) return;
     const onMeta = () => {
+      if (lastRenewRef.current) return; // a renewed link resumes where playback stopped
       if (savedProgress.position_seconds > 5 && !savedProgress.completed) {
         video.currentTime = savedProgress.position_seconds;
       }
@@ -332,11 +345,18 @@ const VideoPlayer = () => {
           }}>
             {videoSrc ? (
               <video
-                key={`${lectureId}-${videoSrc}`}
+                key={lectureId}
                 ref={videoRef}
                 src={videoSrc}
                 controls
                 style={{ width: '100%', height: '100%', display: 'block' }}
+                onError={handleVideoError}
+                onLoadedMetadata={(e) => {
+                  if (resumeAtRef.current === null) return;
+                  e.currentTarget.currentTime = resumeAtRef.current;
+                  resumeAtRef.current = null;
+                  e.currentTarget.play().catch(() => {});
+                }}
                 onPause={() => saveProgress(true)}
                 onEnded={() => saveProgress(true)}
               />

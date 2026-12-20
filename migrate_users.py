@@ -1,4 +1,4 @@
-import json, urllib.request, urllib.error, uuid
+import json, secrets, urllib.request, urllib.error, uuid
 
 NEW_URL  = "https://cnkhdwcqfxkdmluvikzv.supabase.co"
 NEW_KEY  = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNua2hkd2NxZnhrZG1sdXZpa3p2Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NDYxNzU0OCwiZXhwIjoyMDkwMTkzNTQ4fQ.lUA7LxZCP2MVCIEq0-Pn-C-OlGAiKIq4vC4qXSDziMs"
@@ -97,7 +97,7 @@ for u in USERS:
             "id": uid,
             "email": email,
             "email_confirm": True,
-            "password": "TemporaryPass!2026",
+            "password": secrets.token_urlsafe(32),  # throwaway, replaced by the original hash below
             "user_metadata": {"full_name": name}
         })
         if "__error__" in result:
