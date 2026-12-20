@@ -5,5 +5,6 @@ import './styles/purple.css';
 import './styles/academy-tools.css';
 import './styles/fx.css';
 import './styles/codezero-theme.css';
+import './styles/restyle.css';
 import App from './components/App';
 createRoot(document.getElementById('root')!).render(<App/>);
