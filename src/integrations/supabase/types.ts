@@ -2808,6 +2808,48 @@ export type Database = {
           },
         ]
       }
+      marketplace_access_codes: {
+        Row: {
+          code: string
+          created_at: string
+          expires_at: string
+          id: string
+          project_id: string
+          redeemed_at: string | null
+          redeemed_by: string | null
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          project_id: string
+          redeemed_at?: string | null
+          redeemed_by?: string | null
+          seller_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          project_id?: string
+          redeemed_at?: string | null
+          redeemed_by?: string | null
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_access_codes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       marketplace_projects: {
         Row: {
           created_at: string | null
@@ -5052,6 +5094,10 @@ export type Database = {
         Args: { _code: string; _email: string }
         Returns: boolean
       }
+      create_marketplace_access_code: {
+        Args: { _project_id: string }
+        Returns: string
+      }
       cyberrange_has_access: {
         Args: { _challenge_id: string; _user_id: string }
         Returns: boolean
@@ -5209,6 +5255,10 @@ export type Database = {
       reconcile_transaction_credits: {
         Args: { _txn_id: string }
         Returns: Json
+      }
+      redeem_marketplace_access_code: {
+        Args: { _code: string; _project_id: string }
+        Returns: boolean
       }
       redeem_promo_code: {
         Args: {

@@ -5,9 +5,9 @@ import Header from "@/components/layout/Header";
 import {
   useMarketplaceProject, useDeleteMarketplaceProject,
   useSalesByProject, useMyAccessForProject,
-  useSearchUserByEmail, useGrantAccess, useConfirmSale,
+  useAccessCodes, useCreateAccessCode, useRedeemAccessCode, useConfirmSale,
   useSendWarning,
-  FoundUser, MarketplaceSale
+  MarketplaceSale
 } from "@/hooks/useMarketplace";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,17 +37,17 @@ const ProjectDetail = () => {
 
   const { data: sales = [] } = useSalesByProject(id!);
   const { data: myAccess } = useMyAccessForProject(id!);
-  const searchUser = useSearchUserByEmail();
-  const grantAccess = useGrantAccess();
+  const isProjectOwner = !!user && !!project && user.id === project.user_id;
+  const { data: accessCodes = [] } = useAccessCodes(id!, isProjectOwner);
+  const createCode = useCreateAccessCode();
+  const redeemCode = useRedeemAccessCode();
   const confirmSale = useConfirmSale();
 
   const [activePhoto, setActivePhoto] = useState(0);
   const [showPreview, setShowPreview] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [showGrantPanel, setShowGrantPanel] = useState(false);
-  const [emailInput, setEmailInput] = useState('');
-  const [foundUser, setFoundUser] = useState<FoundUser | null>(null);
-  const [searchDone, setSearchDone] = useState(false);
+  const [codeInput, setCodeInput] = useState('');
 
   useEffect(() => {
     if (id) {
@@ -62,30 +62,37 @@ const ProjectDetail = () => {
     window.open(data.signedUrl, '_blank');
   };
 
-  const handleSearchUser = async () => {
-    if (!emailInput.trim()) return;
-    setSearchDone(false);
-    setFoundUser(null);
+  const handleCreateCode = async () => {
+    if (!id) return;
     try {
-      const result = await searchUser.mutateAsync(emailInput.trim());
-      setFoundUser(result);
-      setSearchDone(true);
-      if (!result) toast.error('მომხმარებელი ვერ მოიძებნა');
+      await createCode.mutateAsync(id);
+      toast.success('კოდი შეიქმნა — გაუგზავნე მყიდველს');
     } catch {
-      toast.error('ძიება ვერ მოხდა');
+      toast.error('კოდი ვერ შეიქმნა');
     }
   };
 
-  const handleGrantAccess = async () => {
-    if (!foundUser || !id) return;
+  const handleCopyCode = async (code: string) => {
     try {
-      await grantAccess.mutateAsync({ projectId: id, buyerId: foundUser.user_id });
-      toast.success(`${foundUser.full_name || foundUser.email || foundUser.user_id}-ს წვდომა მიენიჭა!`);
-      setFoundUser(null);
-      setEmailInput('');
-      setSearchDone(false);
-    } catch (err: any) {
-      toast.error(err?.message || 'შეცდომა წვდომის მინიჭებისას');
+      await navigator.clipboard.writeText(code);
+      toast.success('კოდი დაკოპირდა');
+    } catch {
+      toast.error('კოპირება ვერ მოხერხდა');
+    }
+  };
+
+  const handleRedeemCode = async () => {
+    if (!id || !codeInput.trim()) return;
+    try {
+      const ok = await redeemCode.mutateAsync({ projectId: id, code: codeInput.trim() });
+      if (ok) {
+        toast.success('წვდომა გაიხსნა!');
+        setCodeInput('');
+      } else {
+        toast.error('კოდი არასწორია, ვადაგასულია ან უკვე გამოყენებულია');
+      }
+    } catch {
+      toast.error('კოდის შემოწმება ვერ მოხერხდა');
     }
   };
 
@@ -264,55 +271,32 @@ const ProjectDetail = () => {
                   {showGrantPanel && (
                     <div style={{ border: '1px solid rgba(212,175,55,0.2)', borderTop: 'none', borderRadius: '0 0 14px 14px', padding: 18, background: 'rgba(255,255,255,0.02)' }}>
                       <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.8rem', marginBottom: 14 }}>
-                        მყიდველის Email-ით მოძებნე და წვდომა მიანიჭე — ჩამოტვირთვის ბმული ავტომატურად გაეხსნება.
+                        შექმენი ერთჯერადი კოდი და გაუგზავნე მყიდველს პირადად. ის კოდს ამ გვერდზე შეიყვანს და ჩამოტვირთვა გაეხსნება. კოდი 7 დღე მოქმედებს; ახალი კოდი ძველ გამოუყენებელს აუქმებს.
                       </p>
-                      <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-                        <input
-                          value={emailInput}
-                          onChange={e => { setEmailInput(e.target.value); setSearchDone(false); setFoundUser(null); }}
-                          onKeyDown={e => e.key === 'Enter' && handleSearchUser()}
-                          placeholder="მყიდველის Email..."
-                          className="cv-input"
-                          style={{ flex: 1, fontSize: '0.85rem' }}
-                        />
-                        <button
-                          onClick={handleSearchUser}
-                          disabled={searchUser.isPending}
-                          className="btn btn-ghost"
-                          style={{ flexShrink: 0 }}
-                        >
-                          <span className="material-symbols-rounded">{searchUser.isPending ? 'hourglass_top' : 'search'}</span>
-                        </button>
-                      </div>
+                      <button
+                        onClick={handleCreateCode}
+                        disabled={createCode.isPending}
+                        className="btn btn-gold"
+                        style={{ marginBottom: 14, fontSize: '0.85rem' }}
+                      >
+                        <span className="material-symbols-rounded" style={{ fontSize: 16 }}>add</span>
+                        {createCode.isPending ? 'იქმნება...' : 'ერთჯერადი კოდის შექმნა'}
+                      </button>
 
-                      {searchDone && !foundUser && (
-                        <p style={{ color: 'rgba(255,100,100,0.8)', fontSize: '0.82rem', marginBottom: 12 }}>
-                          ❌ ამ Email-ით მომხმარებელი ვერ მოიძებნა
-                        </p>
-                      )}
-
-                      {foundUser && (
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'rgba(52,211,153,0.07)', border: '1px solid rgba(52,211,153,0.2)', borderRadius: 10, marginBottom: 14 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'rgba(255,255,255,0.1)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                              <span className="material-symbols-rounded" style={{ fontSize: 16, color: 'rgba(255,255,255,0.4)' }}>person</span>
-                            </div>
-                            <div>
-                              <p style={{ color: '#fff', fontSize: '0.85rem', fontWeight: 700 }}>{foundUser.full_name || foundUser.email || '—'}</p>
-                              {foundUser.email && <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.74rem' }}>{foundUser.email}</p>}
-                            </div>
+                      {accessCodes.map(c => (
+                        <div key={c.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 14px', background: 'rgba(52,211,153,0.07)', border: '1px solid rgba(52,211,153,0.2)', borderRadius: 10, marginBottom: 14 }}>
+                          <div style={{ minWidth: 0 }}>
+                            <p data-testid="access-code" style={{ color: '#fff', fontSize: '0.95rem', fontWeight: 700, fontFamily: 'monospace', letterSpacing: '0.08em', wordBreak: 'break-all' }}>{c.code}</p>
+                            <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.74rem' }}>
+                              მოქმედებს {new Date(c.expires_at).toLocaleDateString('ka-GE')}-მდე
+                            </p>
                           </div>
-                          <button
-                            onClick={handleGrantAccess}
-                            disabled={grantAccess.isPending}
-                            className="btn btn-gold"
-                            style={{ padding: '7px 16px', fontSize: '0.82rem' }}
-                          >
-                            <span className="material-symbols-rounded" style={{ fontSize: 16 }}>key</span>
-                            {grantAccess.isPending ? 'იგზავნება...' : 'წვდომის მინიჭება'}
+                          <button onClick={() => handleCopyCode(c.code)} className="btn btn-ghost btn-sm" style={{ flexShrink: 0 }}>
+                            <span className="material-symbols-rounded">content_copy</span>
+                            კოპირება
                           </button>
                         </div>
-                      )}
+                      ))}
 
                       {/* Sales list */}
                       {sales.length > 0 && (
@@ -381,6 +365,39 @@ const ProjectDetail = () => {
                       {sendWarning.isPending ? 'იგზავნება...' : 'გაგზავნა'}
                     </button>
                     <button onClick={() => setShowWarnPanel(false)} style={{ padding: '8px 14px', borderRadius: 10, cursor: 'pointer', background: 'transparent', border: '1px solid rgba(255,255,255,0.15)', color: 'rgba(255,255,255,0.5)', fontSize: '0.83rem' }}>გაუქმება</button>
+                  </div>
+                </div>
+              )}
+
+              {/* Buyer: redeem a one-time access code */}
+              {user && !isOwner && !hasAccess && (
+                <div style={{ marginBottom: 20, padding: '16px 18px', background: 'rgba(212,175,55,0.06)', border: '1px solid rgba(212,175,55,0.25)', borderRadius: 14 }}>
+                  <p style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, fontWeight: 700, color: 'var(--gold)', fontSize: '0.9rem' }}>
+                    <span className="material-symbols-rounded" style={{ fontSize: 18 }}>key</span>
+                    გაქვს წვდომის კოდი?
+                  </p>
+                  <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.8rem', marginBottom: 12 }}>
+                    შეიყვანე კოდი, რომელიც გამყიდველმა გამოგიგზავნა.
+                  </p>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      value={codeInput}
+                      onChange={e => setCodeInput(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleRedeemCode()}
+                      placeholder="წვდომის კოდი"
+                      aria-label="წვდომის კოდი"
+                      maxLength={64}
+                      className="cv-input"
+                      style={{ flex: 1, fontSize: '0.85rem', fontFamily: 'monospace' }}
+                    />
+                    <button
+                      onClick={handleRedeemCode}
+                      disabled={redeemCode.isPending || !codeInput.trim()}
+                      className="btn btn-gold"
+                      style={{ flexShrink: 0, fontSize: '0.85rem' }}
+                    >
+                      {redeemCode.isPending ? 'მოწმდება...' : 'გახსნა'}
+                    </button>
                   </div>
                 </div>
               )}

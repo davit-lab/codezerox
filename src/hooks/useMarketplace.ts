@@ -33,12 +33,6 @@ export interface MarketplaceSale {
   project?: { title: string; is_multi_sale: boolean };
 }
 
-export interface FoundUser {
-  user_id: string;
-  full_name: string | null;
-  email: string | null;
-}
-
 export interface MarketplaceFilter {
   tech?: string;
   search?: string;
@@ -226,38 +220,61 @@ export const useMyAccessForProject = (projectId: string) => {
   });
 };
 
-export const useSearchUserByEmail = () => {
-  return useMutation({
-    mutationFn: async (email: string): Promise<FoundUser | null> => {
-      const { data, error } = await supabase
-        .rpc('find_user_by_email', { search_email: email });
+export interface MarketplaceAccessCode {
+  id: string;
+  code: string;
+  expires_at: string;
+  redeemed_at: string | null;
+}
+
+// Seller-only: RLS returns just the codes the signed-in seller created.
+export const useAccessCodes = (projectId: string, enabled: boolean) => {
+  return useQuery({
+    queryKey: ['project-access-codes', projectId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from('marketplace_access_codes')
+        .select('id, code, expires_at, redeemed_at')
+        .eq('project_id', projectId)
+        .is('redeemed_at', null)
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false });
       if (error) throw error;
-      if (!data || (data as any[]).length === 0) return null;
-      return (data as any[])[0] as FoundUser;
+      return (data || []) as MarketplaceAccessCode[];
+    },
+    enabled: enabled && !!projectId,
+  });
+};
+
+// Access is bound to whoever holds the one-time code, never to an email address.
+export const useCreateAccessCode = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (projectId: string): Promise<string> => {
+      const { data, error } = await (supabase as any)
+        .rpc('create_marketplace_access_code', { _project_id: projectId });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: (_: string, projectId: string) => {
+      queryClient.invalidateQueries({ queryKey: ['project-access-codes', projectId] });
     },
   });
 };
 
-export const useGrantAccess = () => {
+export const useRedeemAccessCode = () => {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
   return useMutation({
-    mutationFn: async ({ projectId, buyerId }: { projectId: string; buyerId: string }) => {
-      if (!user) throw new Error('Not authenticated');
-      const { data, error } = await supabase
-        .from('marketplace_sales')
-        .upsert({
-          project_id: projectId,
-          seller_id: user.id,
-          buyer_id: buyerId,
-          status: 'access_given',
-        }, { onConflict: 'project_id,buyer_id' })
-        .select()
-        .single();
+    mutationFn: async ({ projectId, code }: { projectId: string; code: string }): Promise<boolean> => {
+      const { data, error } = await (supabase as any)
+        .rpc('redeem_marketplace_access_code', { _project_id: projectId, _code: code });
       if (error) throw error;
-      return data;
+      return data === true;
     },
-    onSuccess: (_: any, { projectId }: { projectId: string; buyerId: string }) => {
+    onSuccess: (ok: boolean, { projectId }: { projectId: string; code: string }) => {
+      if (!ok) return;
+      queryClient.invalidateQueries({ queryKey: ['my-access', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['my-purchases'] });
       queryClient.invalidateQueries({ queryKey: ['project-sales', projectId] });
     },
   });

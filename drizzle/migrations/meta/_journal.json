@@ -120,6 +120,13 @@
       "when": 1797810312667,
       "tag": "0016_harden_selected_security_findings",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797930731755,
+      "tag": "0017_marketplace_access_codes_replace_email_grant",
+      "breakpoints": true
     }
   ]
 }
