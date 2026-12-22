@@ -1,22 +1,23 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { useHasPurchasedBook, useUserCredits } from '@/hooks/useCredits';
 import AITutorChat from './AITutorChat';
 
 interface AITutorWidgetProps {
   bookId?: string;
 }
 
+// Full-screen learning apps and the sign-in page have no room for the button.
+const HIDDEN_ON = ['/codelingo', '/hacklingo', '/auth'];
+
 const AITutorWidget = ({ bookId }: AITutorWidgetProps) => {
   const [isOpen, setIsOpen] = useState(false);
-  const { user } = useAuth();
-  const { data: hasPurchased } = useHasPurchasedBook();
-  const { data: userCredits } = useUserCredits();
+  const { user, isAdmin } = useAuth();
+  const { pathname } = useLocation();
 
-  // Only show widget if user has purchased a book
-  if (!user || !hasPurchased) return null;
-
-  const credits = userCredits?.credits ?? 0;
+  // The AI chat is shown to admins only; the server enforces the same rule.
+  if (!user || !isAdmin) return null;
+  if (HIDDEN_ON.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return null;
 
   return (
     <>
@@ -24,19 +25,17 @@ const AITutorWidget = ({ bookId }: AITutorWidgetProps) => {
         type="button"
         className={`ai-widget-toggle ${isOpen ? 'hidden' : ''}`}
         onClick={() => setIsOpen(true)}
-        title="AI ტუტორი"
+        title="CodeZero AI"
+        aria-label="CodeZero AI"
       >
         <span className="material-symbols-rounded">psychology</span>
-        {credits > 0 && <span className="ai-widget-badge">{credits}</span>}
       </button>
 
-      <div className={`ai-widget-container ${isOpen ? 'open' : ''}`}>
-        <AITutorChat 
-          bookId={bookId} 
-          isWidget={true} 
-          onClose={() => setIsOpen(false)} 
-        />
-      </div>
+      {isOpen && (
+        <div className="ai-widget-container open">
+          <AITutorChat bookId={bookId} isWidget={true} onClose={() => setIsOpen(false)} />
+        </div>
+      )}
     </>
   );
 };

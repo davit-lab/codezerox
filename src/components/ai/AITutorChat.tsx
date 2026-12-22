@@ -33,7 +33,7 @@ const AITutorChat = ({ bookId, isWidget = false, onClose, defaultFullscreen = fa
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { messages, isLoading, sendMessage, clearMessages, setMessages, setConversationId } = useAIChat(bookId);
   const { data: userCredits } = useUserCredits();
   const { data: hasPurchased } = useHasPurchasedBook();
@@ -222,7 +222,7 @@ const AITutorChat = ({ bookId, isWidget = false, onClose, defaultFullscreen = fa
     );
   }
 
-  if (!hasPurchased) {
+  if (!hasPurchased && !isAdmin) {
     return (
       <div className={`ai-chat-container ${isWidget ? 'widget' : 'fullpage'}`}>
         <div className="ai-empty-state">
@@ -238,6 +238,8 @@ const AITutorChat = ({ bookId, isWidget = false, onClose, defaultFullscreen = fa
   }
 
   const credits = userCredits?.credits ?? 0;
+  // Admins chat without buying a book or spending credits.
+  const canChat = isAdmin || credits > 0;
 
   // Fullscreen overlay
   if (isFullscreen) {
@@ -277,7 +279,7 @@ const AITutorChat = ({ bookId, isWidget = false, onClose, defaultFullscreen = fa
               </div>
             </div>
             <div className="ai-chat-header-right">
-              {credits < 10 && (
+              {credits < 10 && !isAdmin && (
                 <Link to="/credits" className="ai-header-btn buy">
                   <span className="material-symbols-rounded">add_circle</span>
                   <span>შეიძინე</span>
@@ -418,7 +420,7 @@ const AITutorChat = ({ bookId, isWidget = false, onClose, defaultFullscreen = fa
             </div>
 
             {/* Input */}
-            {credits > 0 ? (
+            {canChat ? (
               <form className="ai-chat-input-container" onSubmit={handleSubmit}>
                 <div className="ai-input-wrapper">
                   <textarea
@@ -504,7 +506,7 @@ const AITutorChat = ({ bookId, isWidget = false, onClose, defaultFullscreen = fa
             </div>
           </div>
           <div className="ai-chat-header-right">
-            {credits < 10 && (
+            {credits < 10 && !isAdmin && (
               <Link to="/credits" className="ai-header-btn buy">
                 <span className="material-symbols-rounded">add_circle</span>
                 <span>შეიძინე</span>
@@ -644,7 +646,7 @@ const AITutorChat = ({ bookId, isWidget = false, onClose, defaultFullscreen = fa
         </div>
 
         {/* Input */}
-        {credits > 0 ? (
+        {canChat ? (
           <form className="ai-chat-input-container" onSubmit={handleSubmit}>
             <div className="ai-input-wrapper">
               <textarea

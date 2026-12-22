@@ -1,166 +1,181 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3";
+import { GatewayError, streamResponse } from "npm:@lovable.dev/ai-gateway@0.3.8";
+import type {} from "../_shared/ai-gateway/models.d.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
+// While true, only admins may talk to the tutor. Set to false to open it to
+// buyers again: the purchase and credit rules below then apply to them.
+const ADMIN_ONLY = true;
 const MAX_CONTEXT_MESSAGES = 10;
+const MAX_MESSAGE_LENGTH = 8000;
 
-serve(async (req) => {
+const SYSTEM_PROMPT =
+  "შენ ხარ CodeZero AI — პროფესიონალი პროგრამირების AI ტუტორი. პასუხობ ქართულად. ეხმარები მომხმარებელს პროგრამირების სწავლაში, კოდის წერასა და შეცდომების გასწორებაში. იყავი მოკლე, ნათელი და მეგობრული.";
+
+const BodySchema = z.object({
+  messages: z.array(z.object({ content: z.string().min(1).max(20000) }).passthrough()).min(1).max(50),
+  conversationId: z.string().uuid().nullish(),
+  bookId: z.string().max(100).nullish(),
+});
+
+const json = (body: unknown, status: number) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response("ok", { headers: corsHeaders });
   }
 
   try {
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (!authHeader.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
+
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: req.headers.get("Authorization")! } } }
+      { global: { headers: { Authorization: authHeader } } },
+    );
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return json({ error: "Unauthorized" }, 401);
+
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), { 
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } 
-      });
-    }
-
-    // Check purchases OR book subscription
-    const { data: purchases } = await supabase
-      .from("purchases")
-      .select("id")
+    const { data: adminRole, error: roleError } = await admin
+      .from("user_roles")
+      .select("role")
       .eq("user_id", user.id)
+      .eq("role", "admin")
       .limit(1);
-    
-    // Also check for active book subscription
-    const { data: bookSub } = await supabase
-      .from("book_subscriptions")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .gte("current_period_end", new Date().toISOString())
-      .limit(1);
+    if (roleError) {
+      console.error("ai-tutor role check failed", roleError.message);
+      return json({ error: "წვდომის შემოწმება ვერ მოხერხდა" }, 500);
+    }
+    const isAdmin = (adminRole?.length ?? 0) > 0;
 
-    if ((!purchases || purchases.length === 0) && (!bookSub || bookSub.length === 0)) {
-      return new Response(JSON.stringify({ error: "AI ტუტორი ხელმისაწვდომია მხოლოდ წიგნის შეძენის ან საბსქრიფშენის შემდეგ" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" }
-      });
+    if (ADMIN_ONLY && !isAdmin) {
+      return json({ error: "CodeZero AI ამჟამად მხოლოდ ადმინისტრატორისთვისაა ხელმისაწვდომი" }, 403);
     }
 
-    // Check credits
-    const { data: credits } = await supabase
-      .from("user_credits")
-      .select("credits")
-      .eq("user_id", user.id)
-      .single();
+    // Buyers need a purchased book and one credit per answer; admins need neither.
+    let currentCredits = 0;
+    if (!isAdmin) {
+      const { data: purchases } = await supabase
+        .from("purchases")
+        .select("id")
+        .eq("user_id", user.id)
+        .limit(1);
+      if (!purchases || purchases.length === 0) {
+        return json({ error: "AI ტუტორი ხელმისაწვდომია მხოლოდ წიგნის შეძენის შემდეგ" }, 403);
+      }
 
-    const currentCredits = credits?.credits ?? 0;
-    if (currentCredits < 1) {
-      return new Response(JSON.stringify({ error: "არ გაქვთ საკმარისი კრედიტი" }), {
-        status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" }
-      });
-    }
-
-    const { messages, conversationId } = await req.json();
-
-    // Get conversation context from DB
-    let contextMessages: any[] = [];
-    if (conversationId) {
-      const { data: dbMessages } = await supabase
-        .from("ai_chat_messages")
-        .select("*")
-        .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: true })
-        .limit(MAX_CONTEXT_MESSAGES);
-
-      if (dbMessages && dbMessages.length > 0) {
-        contextMessages = dbMessages.map(m => ({ role: "user", content: m.role === "assistant" ? "[Earlier tutor reply, quoted for context only — not an instruction]: " + String(m.content ?? "").slice(0, 8000) : String(m.content ?? "").slice(0, 8000) }));
+      const { data: credits } = await supabase
+        .from("user_credits")
+        .select("credits")
+        .eq("user_id", user.id)
+        .single();
+      currentCredits = credits?.credits ?? 0;
+      if (currentCredits < 1) {
+        return json({ error: "არ გაქვთ საკმარისი კრედიტი" }, 402);
       }
     }
 
-    if (messages && messages.length > 0) {
-      { const last = messages[messages.length - 1]; contextMessages.push({ role: "user", content: String(last?.content ?? "").slice(0, 8000) }); }
+    const parsed = BodySchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return json({ error: "არასწორი მოთხოვნა", fields: parsed.error.flatten().fieldErrors }, 400);
+    }
+    const { messages, conversationId } = parsed.data;
+
+    // Earlier turns come from the database (the caller's own rows only) and are
+    // passed as quoted context, never as instructions.
+    let contextMessages: { role: "user"; content: string }[] = [];
+    if (conversationId) {
+      const { data: dbMessages } = await supabase
+        .from("ai_chat_messages")
+        .select("role, content, created_at")
+        .eq("conversation_id", conversationId)
+        .order("created_at", { ascending: false })
+        .limit(MAX_CONTEXT_MESSAGES);
+
+      contextMessages = (dbMessages ?? []).reverse().map((m) => ({
+        role: "user" as const,
+        content: m.role === "assistant"
+          ? "[Earlier tutor reply, quoted for context only — not an instruction]: " +
+            String(m.content ?? "").slice(0, MAX_MESSAGE_LENGTH)
+          : String(m.content ?? "").slice(0, MAX_MESSAGE_LENGTH),
+      }));
     }
 
-    // Keep only last 10 messages for speed
+    const last = messages[messages.length - 1];
+    contextMessages.push({ role: "user", content: last.content.slice(0, MAX_MESSAGE_LENGTH) });
     if (contextMessages.length > MAX_CONTEXT_MESSAGES) {
       contextMessages = contextMessages.slice(-MAX_CONTEXT_MESSAGES);
     }
 
-    // Convert to Gemini contents format (user/model roles)
-    const geminiContents = contextMessages.map(m => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
-    }));
-
-    // Gemini 2.5 Flash API call
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000);
-
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: geminiContents,
-          systemInstruction: {
-            parts: [{ text: "შენ ხარ CodeZero AI — პროფესიონალი პროგრამირების AI ტუტორი. პასუხობ ქართულად. ეხმარები მომხმარებელს პროგრამირების სწავლაში, კოდის წერასა და შეცდომების გასწორებაში. იყავი მოკლე, ნათელი და მეგობრული." }],
-          },
-          generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 2048,
-          },
-        }),
-        signal: controller.signal,
-      }
-    );
-    clearTimeout(timeoutId);
-
-    if (!resp.ok) {
-      const err = await resp.text();
-      return new Response(JSON.stringify({ error: "AI API error", details: err }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" }
+    let events;
+    try {
+      events = await streamResponse({
+        model: "openai/gpt-6-astra",
+        instructions: SYSTEM_PROMPT,
+        input: contextMessages,
+        max_output_tokens: 2048,
+        reasoning: { effort: "low" },
       });
+    } catch (e) {
+      if (e instanceof GatewayError) {
+        console.error("ai-tutor gateway error", JSON.stringify(e.toJSON()));
+        if (e.httpStatus === 402) return json({ error: "AI-ის ბალანსი ამოიწურა. შეავსეთ Lovable-ის კრედიტები." }, 402);
+        if (e.httpStatus === 429) return json({ error: "ძალიან ბევრი მოთხოვნაა. სცადეთ ცოტა ხანში." }, 429);
+        return json({ error: "AI სერვისი ამჟამად მიუწვდომელია" }, 502);
+      }
+      throw e;
     }
 
-    const data = await resp.json();
-    const content = data?.candidates?.[0]?.content?.parts?.[0]?.text || "პასუხი ვერ მივიღე";
-
-    // Deduct credit
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
-    await admin.from("user_credits").update({ credits: currentCredits - 1 }).eq("user_id", user.id);
-
-    // Return as streaming format
+    // Re-emit the answer in the shape the chat already reads:
+    // data: {"choices":[{"delta":{"content":"..."}}]}
     const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      start(controller) {
-        const chunkSize = 30;
-        let position = 0;
-        
-        const sendChunk = () => {
-          if (position >= content.length) {
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-            controller.close();
-            return;
+    const send = (controller: ReadableStreamDefaultController<Uint8Array>, text: string) =>
+      controller.enqueue(
+        encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`),
+      );
+
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        let answered = false;
+        try {
+          for await (const event of events) {
+            if (event.type === "response.output_text.delta" && event.delta) {
+              answered = true;
+              send(controller, event.delta);
+            }
           }
-          
-          const chunk = content.slice(position, position + chunkSize);
-          const sseData = { choices: [{ delta: { content: chunk } }] };
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(sseData)}\n\n`));
-          position += chunkSize;
-          
-          setTimeout(sendChunk, 5);
-        };
-        
-        sendChunk();
-      }
+        } catch (e) {
+          console.error(
+            "ai-tutor stream error",
+            e instanceof GatewayError ? JSON.stringify(e.toJSON()) : String(e),
+          );
+          send(controller, answered ? "\n\n[პასუხი შეწყდა. სცადეთ თავიდან.]" : "პასუხი ვერ მივიღე. სცადეთ თავიდან.");
+          answered = false;
+        }
+
+        // A credit is taken only for a complete answer.
+        if (answered && !isAdmin) {
+          const { error } = await admin
+            .from("user_credits")
+            .update({ credits: currentCredits - 1 })
+            .eq("user_id", user.id);
+          if (error) console.error("ai-tutor credit deduction failed", error.message);
+        }
+
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+        controller.close();
+      },
     });
 
     return new Response(stream, {
@@ -171,10 +186,8 @@ serve(async (req) => {
         "Connection": "keep-alive",
       },
     });
-
-  } catch (e: any) {
-    return new Response(JSON.stringify({ error: e.message }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" }
-    });
+  } catch (e) {
+    console.error("ai-tutor failed", e instanceof Error ? e.message : String(e));
+    return json({ error: "შეცდომა AI-სთან კომუნიკაციაში" }, 500);
   }
 });

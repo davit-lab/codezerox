@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -62,6 +62,9 @@ import AdminCodelingo from "./pages/AdminCodelingo";
 import AdminHacklingo from "./pages/AdminHacklingo";
 import AdminCredits from "./pages/AdminCredits";
 import PaymentStatus from "./pages/PaymentStatus";
+
+// Admin-only AI chat; loaded on demand so other visitors never download it.
+const AITutorWidget = lazy(() => import("./components/ai/AITutorWidget"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -137,6 +140,9 @@ const App = () => {
             
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <Suspense fallback={null}>
+            <AITutorWidget />
+          </Suspense>
         </BrowserRouter>
         </TooltipProvider>
       </AuthProvider>
