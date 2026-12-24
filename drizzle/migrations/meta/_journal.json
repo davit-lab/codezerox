@@ -127,6 +127,13 @@
       "when": 1797930731755,
       "tag": "0017_marketplace_access_codes_replace_email_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798149317847,
+      "tag": "0018_ai_chat_attachments_and_page_context",
+      "breakpoints": true
     }
   ]
 }

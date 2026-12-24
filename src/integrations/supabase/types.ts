@@ -44,33 +44,39 @@ export type Database = {
       }
       ai_chat_messages: {
         Row: {
+          attachments: Json | null
           book_id: string | null
           content: string
           conversation_id: string | null
           created_at: string
           credits_used: number | null
           id: string
+          page_number: number | null
           role: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          attachments?: Json | null
           book_id?: string | null
           content: string
           conversation_id?: string | null
           created_at?: string
           credits_used?: number | null
           id?: string
+          page_number?: number | null
           role: string
           user_id: string
         }
         Update: {
+          attachments?: Json | null
           book_id?: string | null
           content?: string
           conversation_id?: string | null
           created_at?: string
           credits_used?: number | null
           id?: string
+          page_number?: number | null
           role?: string
           user_id?: string
         }
@@ -93,28 +99,42 @@ export type Database = {
       }
       ai_conversations: {
         Row: {
+          book_id: string | null
           created_at: string
           id: string
+          page_number: number | null
           title: string
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          book_id?: string | null
           created_at?: string
           id?: string
+          page_number?: number | null
           title?: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          book_id?: string | null
           created_at?: string
           id?: string
+          page_number?: number | null
           title?: string
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "ai_conversations_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       bank_transactions: {
         Row: {
