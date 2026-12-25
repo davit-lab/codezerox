@@ -1,90 +1,11 @@
-import { useEffect, useRef, memo } from 'react';
-import Prism from 'prismjs';
-import DOMPurify from 'dompurify';
-// Only import commonly used languages that don't have complex dependencies
-import 'prismjs/components/prism-python';
-import 'prismjs/components/prism-javascript';
-import 'prismjs/components/prism-typescript';
-import 'prismjs/components/prism-css';
-import 'prismjs/components/prism-sql';
-import 'prismjs/components/prism-bash';
-import 'prismjs/components/prism-json';
-import 'prismjs/components/prism-yaml';
-import 'prismjs/components/prism-go';
-import 'prismjs/components/prism-rust';
-import 'prismjs/components/prism-java';
-import 'prismjs/components/prism-kotlin';
-import 'prismjs/components/prism-swift';
-import 'prismjs/components/prism-ruby';
-
-interface MarkdownRendererProps {
-  content: string;
+import { memo, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import InlineCodeRunner from './InlineCodeRunner';
+import { toast } from 'sonner';
+function CodeBlock({code,language,onAsk}:{code:string;language:string;onAsk?:(text:string)=>void}) {
+ const [wrap,setWrap]=useState(false),[expanded,setExpanded]=useState(false);
+ return <div className={`cz-ai-code ${expanded?'expanded':''}`}><header><span>{language||'code'}</span><button onClick={()=>navigator.clipboard.writeText(code).then(()=>toast.success('დაკოპირდა')).catch(()=>toast.error('კოპირება ვერ მოხერხდა'))}>კოპირება</button><button aria-pressed={wrap} onClick={()=>setWrap(!wrap)}>სტრიქონები</button><button aria-pressed={expanded} onClick={()=>setExpanded(!expanded)}>გაფართოება</button></header><pre style={{whiteSpace:wrap?'pre-wrap':'pre'}}><code>{code}</code></pre><InlineCodeRunner code={code} language={language} onAsk={onAsk}/></div>;
 }
-
-const MarkdownRenderer = memo(({ content }: MarkdownRendererProps) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (containerRef.current) {
-      Prism.highlightAllUnder(containerRef.current);
-    }
-  }, [content]);
-
-  const parseMarkdown = (text: string): string => {
-    if (!text) return '';
-
-    // Process code blocks first
-    let result = text.replace(
-      /```(\w+)?\n([\s\S]*?)```/g,
-      (_, lang, code) => {
-        const language = lang || 'javascript';
-        const escapedCode = code
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .trim();
-        return `<div class="code-block"><div class="code-header"><span class="code-lang">${language}</span><button class="code-copy"><span class="material-symbols-rounded">content_copy</span></button></div><pre class="language-${language}"><code class="language-${language}">${escapedCode}</code></pre></div>`;
-      }
-    );
-
-    // Inline code
-    result = result.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
-
-    // Bold
-    result = result.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-
-    // Italic
-    result = result.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-
-    // Headers
-    result = result.replace(/^### (.+)$/gm, '<h4 class="md-h4">$1</h4>');
-    result = result.replace(/^## (.+)$/gm, '<h3 class="md-h3">$1</h3>');
-    result = result.replace(/^# (.+)$/gm, '<h2 class="md-h2">$1</h2>');
-
-    // Lists
-    result = result.replace(/^\- (.+)$/gm, '<li class="md-li">$1</li>');
-    result = result.replace(/^\d+\. (.+)$/gm, '<li class="md-li-num">$1</li>');
-
-    // Line breaks (but not inside code blocks)
-    result = result.replace(/\n(?![^<]*<\/pre>)/g, '<br>');
-
-    return result;
-  };
-
-  return (
-    <div
-      ref={containerRef}
-      className="markdown-content"
-      onClick={(e) => {
-        const btn = (e.target as HTMLElement).closest('.code-copy');
-        const code = btn?.parentElement?.nextElementSibling?.textContent;
-        if (code) navigator.clipboard.writeText(code);
-      }}
-      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(parseMarkdown(content)) }}
-    />
-  );
-});
-
-MarkdownRenderer.displayName = 'MarkdownRenderer';
-
-export default MarkdownRenderer;
+const MarkdownRenderer=memo(({content,onAsk}:{content:string;onAsk?:(text:string)=>void})=><div className="cz-ai-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{pre({children}) {return <>{children}</>;},code({className,children,node}) { const language=/language-(\S+)/.exec(className||'')?.[1]||''; const code=String(children).replace(/\n$/,''); return language||code.includes('\n')||node?.position?.start.line!==node?.position?.end.line ? <CodeBlock code={code} language={language} onAsk={onAsk}/> : <code className="cz-ai-inline-code">{children}</code>;},a({children,href}) {return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;}}}>{content}</ReactMarkdown></div>);
+MarkdownRenderer.displayName='MarkdownRenderer'; export default MarkdownRenderer;

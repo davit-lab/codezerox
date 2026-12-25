@@ -34,7 +34,7 @@ import AdminChats from "./pages/AdminChats";
 import AdminPromoCodes from "./pages/AdminPromoCodes";
 import AdminReviews from "./pages/AdminReviews";
 // Temporarily disabled AI Tutor
-// import AITutor from "./pages/AITutor";
+const AITutor = lazy(() => import("./pages/AITutor"));
 import Courses from "./pages/Courses";
 import CourseDetail from "./pages/CourseDetail";
 import AdminCourses from "./pages/AdminCourses";
@@ -117,7 +117,7 @@ const App = () => {
             <Route path="/admin/activity" element={<AdminActivity />} />
             
             {/* Temporarily disabled AI Tutor */}
-            {/* <Route path="/ai-tutor" element={<AITutor />} /> */}
+            <Route path="/ai-tutor" element={<Suspense fallback={null}><AITutor /></Suspense>} />
             <Route path="/courses" element={<Courses />} />
             <Route path="/course/:id" element={<CourseDetail />} />
             <Route path="/admin/courses" element={<AdminCourses />} />

@@ -43,3 +43,9 @@
 - [x] მთავარი სასწავლო გზა: კლაკნილი დამაკავშირებელი, გვერდითი სათაურები და აქტიური გაკვეთილის პინი
 - [x] ნიკოს ბარათი და თავის პროგრესის ვიზუალური განახლება
 - [x] მიმდინარე ეტაპის მოკლე შემოწმება და შენახვა
+
+# AI tutor redesign
+- [x] Redesigned chat, history, messages, code blocks and full AI page
+- [x] Inline runner and private file attachments
+- [ ] Book-page questions and existing bookmarks
+- [ ] Server deployment, access checks and UI verification

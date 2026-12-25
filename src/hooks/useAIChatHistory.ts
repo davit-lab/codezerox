@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useState, useCallback } from 'react';
+import type { ChatAttachment } from '@/components/ai/chatFiles';
 
 export interface AIConversation {
   id: string;
@@ -17,6 +18,7 @@ export interface AIMessage {
   role: 'user' | 'assistant';
   content: string;
   created_at: string;
+  attachments?: ChatAttachment[];
 }
 
 const MESSAGES_PER_PAGE = 50;
@@ -34,7 +36,9 @@ export const useAIConversations = () => {
         .from('ai_conversations')
         .select('*')
         .eq('user_id', user.id)
-        .order('updated_at', { ascending: false });
+        .order('updated_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(100);
       
       if (convError) throw convError;
       if (!conversations) return [];
@@ -94,7 +98,7 @@ export const useConversationMessages = (conversationId: string | null) => {
           .from('ai_chat_messages')
           .select('*')
           .eq('conversation_id', conversationId)
-          .order('created_at', { ascending: true })
+          .order('created_at', { ascending: true }).order('id', { ascending: true })
           .range(offset, offset + batchSize - 1);
         
         if (error) throw error;
@@ -106,9 +110,10 @@ export const useConversationMessages = (conversationId: string | null) => {
           role: msg.role as 'user' | 'assistant',
           content: msg.content,
           created_at: msg.created_at,
+          attachments: (Array.isArray(msg.attachments) ? msg.attachments : []) as unknown as ChatAttachment[],
         })));
         
-        offset += batchSize;
+        offset += data.length;
       }
 
       return allMessages;
@@ -143,7 +148,7 @@ export const usePaginatedMessages = (conversationId: string | null) => {
       .from('ai_chat_messages')
       .select('*')
       .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: true }).order('id', { ascending: true })
       .range(startFrom, total - 1);
 
     if (error) throw error;
@@ -154,6 +159,7 @@ export const usePaginatedMessages = (conversationId: string | null) => {
       role: msg.role as 'user' | 'assistant',
       content: msg.content,
       created_at: msg.created_at,
+          attachments: (Array.isArray(msg.attachments) ? msg.attachments : []) as unknown as ChatAttachment[],
     }));
 
     setLoadedMessages(msgs);
@@ -183,7 +189,7 @@ export const usePaginatedMessages = (conversationId: string | null) => {
         .from('ai_chat_messages')
         .select('*')
         .eq('conversation_id', conversationId)
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: true }).order('id', { ascending: true })
         .range(startFrom, endAt);
 
       if (error) throw error;
@@ -194,6 +200,7 @@ export const usePaginatedMessages = (conversationId: string | null) => {
         role: msg.role as 'user' | 'assistant',
         content: msg.content,
         created_at: msg.created_at,
+          attachments: (Array.isArray(msg.attachments) ? msg.attachments : []) as unknown as ChatAttachment[],
       }));
 
       setLoadedMessages(prev => [...olderMsgs, ...prev]);
@@ -226,7 +233,8 @@ export const useCreateConversation = () => {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (title?: string) => {
+    mutationFn: async (options?: string | {title: string; bookId?: string; pageNumber?: number}) => {
+      const title = typeof options === 'string' ? options : options?.title;
       if (!user) throw new Error('Not authenticated');
       
       const { data, error } = await supabase
@@ -234,6 +242,8 @@ export const useCreateConversation = () => {
         .insert({
           user_id: user.id,
           title: title || 'ახალი საუბარი',
+          book_id: typeof options === 'object' ? options.bookId : null,
+          page_number: typeof options === 'object' ? options.pageNumber : null,
         })
         .select()
         .single();
