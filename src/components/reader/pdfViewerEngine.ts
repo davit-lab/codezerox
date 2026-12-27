@@ -464,6 +464,27 @@ export class PdfViewerEngine {
     return result;
   }
 
+  /** Plain text of one page, for search and for questions about the page. */
+  async getPageText(page: number): Promise<string> {
+    const doc = this.doc;
+    if (!doc || page < 1 || page > this.pages.length) return "";
+    return this.readPageText(doc, page);
+  }
+
+  private async readPageText(doc: PDFDocumentProxy, page: number): Promise<string> {
+    const cached = this.pageTextCache.get(page);
+    if (cached !== undefined) return cached;
+    const proxy = await doc.getPage(page);
+    const content = await proxy.getTextContent();
+    const text = content.items
+      .map((item) => ("str" in item ? item.str : ""))
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    this.pageTextCache.set(page, text);
+    return text;
+  }
+
   async search(query: string): Promise<PdfSearchResult[]> {
     const doc = this.doc;
     const needle = query.trim().toLocaleLowerCase();
@@ -473,17 +494,7 @@ export class PdfViewerEngine {
 
     for (let page = 1; page <= this.pages.length; page++) {
       if (this.destroyed || generation !== this.searchGeneration || results.length >= MAX_SEARCH_RESULTS) break;
-      let text = this.pageTextCache.get(page);
-      if (text === undefined) {
-        const proxy = await doc.getPage(page);
-        const content = await proxy.getTextContent();
-        text = content.items
-          .map((item) => ("str" in item ? item.str : ""))
-          .join(" ")
-          .replace(/\s+/g, " ")
-          .trim();
-        this.pageTextCache.set(page, text);
-      }
+      const text = await this.readPageText(doc, page);
       const lower = text.toLocaleLowerCase();
       let from = 0;
       while (from < lower.length && results.length < MAX_SEARCH_RESULTS) {

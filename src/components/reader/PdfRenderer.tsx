@@ -12,6 +12,7 @@ export interface PdfRendererHandle {
   goToPage: (page: number) => void;
   getOutline: () => Promise<PdfOutlineItem[]>;
   search: (query: string) => Promise<PdfSearchResult[]>;
+  getPageText: (page: number) => Promise<string>;
   renderThumbnail: (page: number, canvas: HTMLCanvasElement, width?: number) => () => void;
 }
 
@@ -59,6 +60,7 @@ const PdfRenderer = forwardRef<PdfRendererHandle, PdfRendererProps>(function Pdf
     goToPage: (page) => engineRef.current?.goToPage(page),
     getOutline: () => engineRef.current?.getOutline() ?? Promise.resolve([]),
     search: (query) => engineRef.current?.search(query) ?? Promise.resolve([]),
+    getPageText: (page) => engineRef.current?.getPageText(page) ?? Promise.resolve(""),
     renderThumbnail: (page, canvas, width) => engineRef.current?.renderThumbnail(page, canvas, width) ?? (() => {}),
   }), []);
 
