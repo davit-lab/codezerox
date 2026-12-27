@@ -47,5 +47,6 @@
 # AI tutor redesign
 - [x] Redesigned chat, history, messages, code blocks and full AI page
 - [x] Inline runner and private file attachments
-- [ ] Book-page questions and existing bookmarks
-- [ ] Server deployment, access checks and UI verification
+- [ ] Book-page questions: reader can hand page text over (done); AI panel inside the reader not added yet
+- [ ] Server: saving chats, attachments, images and page context written but NOT deployed or tested
+- [ ] Chat screen and history panel still use the first-pass layout; polish and checks pending
