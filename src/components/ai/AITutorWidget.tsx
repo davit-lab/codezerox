@@ -31,7 +31,7 @@ const AITutorWidget = ({ bookId }: AITutorWidgetProps) => {
         title="CodeZero AI"
         aria-label="CodeZero AI"
       >
-        <img src={logo} alt="" />
+        <img src={logo} alt="" /><span>AI</span>
       </button>
 
       {isOpen && (

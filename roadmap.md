@@ -49,4 +49,5 @@
 - [x] Inline runner and private file attachments
 - [ ] Book-page questions: reader can hand page text over (done); AI panel inside the reader not added yet
 - [ ] Server: saving chats, attachments, images and page context written but NOT deployed or tested
-- [ ] Chat screen and history panel still use the first-pass layout; polish and checks pending
+- [x] CodeZero dark studio: polish chat, history, messages, code output and floating window
+- [x] Check dark studio desktop, mobile and widget layouts (temporary test account, mocked role/history; no paid AI requests)
