@@ -51,3 +51,8 @@
 - [ ] Server: saving chats, attachments, images and page context written but NOT deployed or tested
 - [x] CodeZero dark studio: polish chat, history, messages, code output and floating window
 - [x] Check dark studio desktop, mobile and widget layouts (temporary test account, mocked role/history; no paid AI requests)
+
+# AI workspace refinement
+- [x] Replace the oversized welcome with a focused writing workspace and compact learning shortcuts
+- [x] Refine sidebar identity, calmer surfaces, conversation typography and composer
+- [x] Check desktop, mobile, conversation and floating-window layouts (temporary test account, mocked role/history; no paid AI requests)
